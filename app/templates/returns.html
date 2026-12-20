@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Returns{% endblock %}{% block heading %}Returns{% endblock %}
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-arrow-return-left"></i> Returns<span style="flex:1"></span><a href="#" class="btn btn-primary btn-sm">{{ 'Submit return' if role=='worker' else 'Process return' }}</a></div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>Item</th><th>Quantity</th><th>Condition</th><th>Date</th><th>Status</th></tr></thead><tbody>
+{% for i,q,c,dt,s in rows %}<tr><td data-label="Item">{{i}}</td><td data-label="Quantity">{{q}}</td><td data-label="Condition">{{ m.badge(c) }}</td><td data-label="Date">{{dt}}</td><td data-label="Status">{{ m.badge(s) }}</td></tr>
+{% else %}{{ m.empty('arrow-return-left','No returns recorded','Returned items appear here once submitted.') }}{% endfor %}</tbody></table></div></div></section>{% endblock %}

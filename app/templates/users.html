@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Users{% endblock %}{% block heading %}User Management{% endblock %}
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-people"></i> User Management<span style="flex:1"></span><a href="#" class="btn btn-green btn-sm"><i class="bi bi-plus-lg"></i> Add User</a></div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for n,e,r,s in rows %}<tr><td data-label="Name">{{n}}</td><td data-label="Email">{{e}}</td><td data-label="Role">{{r}}</td><td data-label="Status">{{ m.badge(s) }}</td><td data-label="Actions"><form style="display:inline" data-confirm="Suspend {{n}}?"><button class="ibtn del" aria-label="Suspend"><i class="bi bi-person-slash"></i></button></form></td></tr>
+{% else %}{{ m.empty('people','No users yet','Create the first administrator or worker account.') }}{% endfor %}</tbody></table></div></div></section>{% endblock %}

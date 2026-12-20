@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}Profile{% endblock %}{% block heading %}Profile{% endblock %}
+{% block body %}<section class="card" style="max-width:520px"><div class="card-h"><i class="bi bi-key"></i> Change password</div><div class="card-b"><form method="post">
+<div class="field"><label for="cur">Current password</label><input id="cur" type="password" autocomplete="current-password" required></div>
+<div class="field"><label for="new">New password</label><input id="new" type="password" autocomplete="new-password" minlength="8" required></div>
+<button class="btn btn-primary">Update password</button></form></div></section>{% endblock %}

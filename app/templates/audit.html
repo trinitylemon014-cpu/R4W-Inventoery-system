@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Audit Logs{% endblock %}{% block heading %}Audit Logs{% endblock %}
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-journal-text"></i> Audit Logs</div><div class="card-b">
+<div class="toolbar"><select aria-label="Action"><option>All Actions</option></select><select aria-label="Range"><option>Last 30 Days</option><option>Last 7 Days</option><option>Today</option></select><button class="btn btn-primary btn-sm">Filter</button></div>
+<div class="table-wrap"><table class="stack"><thead><tr><th>User</th><th>Action</th><th>Date &amp; Time</th></tr></thead><tbody>
+{% for u,a,t in rows %}<tr><td data-label="User">{{u}}</td><td data-label="Action">{{a}}</td><td data-label="Date &amp; Time">{{t}}</td></tr>
+{% else %}{{ m.empty('journal-text','No activity logged','Important actions will be recorded here automatically.',3) }}{% endfor %}</tbody></table></div></div></section>{% endblock %}

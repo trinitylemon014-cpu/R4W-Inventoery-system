@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Dashboard{% endblock %}{% block heading %}Dashboard{% endblock %}
+{% block body %}
+<div class="grid g4">
+{{ m.stat('box-seam','green',s.total,'Total Items') }}{{ m.stat('check2-circle','green',s.available,'Available') }}
+{{ m.stat('send','amber',s.issued,'Issued') }}{{ m.stat('exclamation-triangle','red',s.low,'Low Stock') }}</div>
+<div class="grid g-main" style="margin-top:1rem">
+<section class="card"><div class="card-b"><h3>Monthly Stock Movement</h3>
+{% if s.total %}<div class="chart-box"><canvas id="mv"></canvas></div>{% else %}<div class="empty"><i class="bi bi-bar-chart"></i><strong>No stock movement yet</strong><span>Receive or issue stock to see monthly trends.</span></div>{% endif %}</div></section>
+<section class="card"><div class="card-b"><h3>Stock Distribution</h3>
+{% if dist %}<div class="chart-box"><canvas id="ds"></canvas></div>{% else %}<div class="empty"><i class="bi bi-pie-chart"></i><strong>Nothing to show</strong><span>Add inventory to see the split.</span></div>{% endif %}</div></section></div>
+<div class="grid g2" style="margin-top:1rem">
+<div class="card stat"><div class="ic blue"><i class="bi bi-people"></i></div><div><b>{{ s.workers }}</b><span>Workers</span></div></div>
+<a class="card stat" href="{{ url_for('ui.issuing') }}" style="text-decoration:none;color:inherit"><div class="ic amber"><i class="bi bi-hourglass-split"></i></div><div><b>{{ s.pending }}</b><span>Pending requests</span></div></a></div>
+{% endblock %}
+{% block scripts %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+var mv={{ mv|tojson }},ds={{ dist|tojson }};
+if(document.getElementById('mv'))new Chart(mv_c=document.getElementById('mv'),{type:'bar',data:{labels:mv.labels,datasets:[{label:'Received',data:mv.received,backgroundColor:'#2f5bd8'},{label:'Issued',data:mv.issued,backgroundColor:'#8d5be0'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}}}});
+if(document.getElementById('ds'))new Chart(document.getElementById('ds'),{type:'doughnut',data:{labels:ds.map(function(x){return x[0]}),datasets:[{data:ds.map(function(x){return x[1]}),backgroundColor:['#1f9d55','#e8960c','#d9363e','#2f5bd8']}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom'}}}});
+</script>{% endblock %}

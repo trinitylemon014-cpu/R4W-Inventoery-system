@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Ride for a Woman</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head><body>
+<div class="auth"><section class="auth-l">{% include "_logo.html" %}<h2>Ride 4 a Woman</h2><p>Inventory System</p><p><em>“Together for a Better Tomorrow”</em></p></section>
+<section class="auth-r"><form class="auth-box" method="post"><h2>Welcome Back</h2><p class="sub">Sign in to your account</p>
+<div class="field"><label for="username">Username or email</label><input id="username" name="username" autocomplete="username" required></div>
+<div class="field"><label for="password">Password</label><div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" data-toggle-pw="password" aria-label="Show password"><i class="bi bi-eye"></i></button></div></div>
+<button class="btn btn-primary btn-block" type="submit">Sign in</button>
+<p style="text-align:center;margin-top:1rem"><a href="#">Forgot password?</a></p></form></section></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script></body></html>

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Inventory{% endblock %}{% block heading %}Inventory Management{% endblock %}
+{% block body %}<section class="card"><div class="card-b">
+<div class="toolbar"><div class="grow search"><i class="bi bi-search"></i><input type="search" placeholder="Search items…" aria-label="Search items"></div>
+<select aria-label="Category"><option>All Categories</option><option>Equipment</option><option>Fabric</option><option>Material</option><option>Tool</option></select>
+<select aria-label="Status"><option>All Status</option><option>In Stock</option><option>Low Stock</option><option>Out of Stock</option></select>
+{% if role!='worker' %}<a href="#" class="btn btn-green"><i class="bi bi-plus-lg"></i> Add Item</a>{% endif %}</div>
+<div class="table-wrap"><table class="stack"><thead><tr><th>Item Code</th><th>Item Name</th><th>Category</th><th>Available</th><th>Status</th>{% if role!='worker' %}<th>Actions</th>{% endif %}</tr></thead><tbody>
+{% for c,n,cat,q,st in items %}<tr><td data-label="Item Code">{{c}}</td><td data-label="Item Name">{{n}}</td><td data-label="Category">{{cat}}</td><td data-label="Available">{{q}}</td><td data-label="Status">{{ m.badge(st) }}</td>
+{% if role!='worker' %}<td data-label="Actions"><button class="ibtn edit" aria-label="Edit"><i class="bi bi-pencil-square"></i></button><form style="display:inline" data-confirm="Deactivate this item?"><button class="ibtn del" aria-label="Deactivate"><i class="bi bi-trash"></i></button></form></td>{% endif %}</tr>
+{% else %}{{ m.empty('box-seam','No inventory items yet','Add your first item to start tracking stock.',6) }}{% endfor %}</tbody></table></div>
+{% if items %}<div class="pager"><span>Showing 1 to {{items|length}} of {{items|length}} items</span><div class="pg"><a class="on" href="#">1</a><a href="#">2</a><a href="#">3</a></div></div>{% endif %}
+</div></section>{% endblock %}

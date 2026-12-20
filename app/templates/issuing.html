@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Issuing{% endblock %}{% block heading %}Issue Resources{% endblock %}
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-send"></i> Issue Resources</div><div class="card-b split">
+<form method="post" novalidate>
+{% if error %}<div class="err" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endif %}
+{% if ok %}<div class="ok" role="status"><i class="bi bi-check-circle"></i> {{ ok }}</div>{% endif %}
+<div class="field"><label for="item">Item <span class="req">*</span></label>{{ m.item_select(items) }}</div>
+<div class="field"><label for="worker">Worker <span class="req">*</span></label><select id="worker" name="worker" required><option value="">Select worker</option></select></div>
+<div class="field"><label for="qty">Quantity <span class="req">*</span></label><input id="qty" name="qty" type="number" min="1" placeholder="Enter quantity" required value="{{ form.get('qty','') }}"></div>
+<div class="field"><label for="destination">Destination <span class="req">*</span></label><input id="destination" name="destination" placeholder="Where is the item going? e.g. Kampala training centre" required minlength="2" maxlength="200" value="{{ form.get('destination','') }}" aria-describedby="dest-h"><div class="hint" id="dest-h">Required for every issue so each item can be traced to its location.</div></div>
+<div class="field"><label for="purpose">Purpose <span class="req">*</span></label><input id="purpose" name="purpose" placeholder="Project or purpose" required value="{{ form.get('purpose','') }}"></div>
+<div class="field"><label for="rem">Remarks</label><textarea id="rem" name="remarks" placeholder="Additional remarks…">{{ form.get('remarks','') }}</textarea></div>
+<div class="actions"><button type="reset" class="btn btn-out">Cancel</button><button class="btn btn-primary">Issue resources</button></div></form>
+<div class="illus"><i class="bi bi-box2-heart"></i></div></div></section>{% endblock %}

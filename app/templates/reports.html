@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Reports{% endblock %}{% block heading %}Reports &amp; Analytics{% endblock %}
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-bar-chart-line"></i> Reports &amp; Analytics</div><div class="card-b">
+<div class="toolbar"><div style="flex:1 1 140px"><label for="f">From</label><input id="f" type="date"></div><div style="flex:1 1 140px"><label for="t">To</label><input id="t" type="date"></div>
+<select aria-label="Format" style="align-self:end"><option>PDF</option><option>Excel</option><option>CSV</option></select><button class="btn btn-primary" style="align-self:end">Generate report</button></div>
+<div class="grid g2"><div class="card"><div class="card-b"><h3>Inventory by Category</h3>
+{% if cats %}<div class="chart-box"><canvas id="cat"></canvas></div>{% else %}<div class="empty"><i class="bi bi-pie-chart"></i><strong>No data for this period</strong></div>{% endif %}</div></div>
+<div class="card"><div class="card-b"><h3>Top Used Items</h3>
+{% for n,v in top %}<div class="bar-row"><span>{{n}}</span><div><span style="width:{{ (v/top[0][1]*100)|int }}%"></span></div><b>{{v}}</b></div>
+{% else %}<div class="empty"><i class="bi bi-bar-chart"></i><strong>No usage yet</strong></div>{% endfor %}</div></div></div></div></section>{% endblock %}
+{% block scripts %}{% if cats %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>var c={{ cats|tojson }};new Chart(document.getElementById('cat'),{type:'pie',data:{labels:c.map(function(x){return x[0]+' '+x[1]+'%'}),datasets:[{data:c.map(function(x){return x[1]}),backgroundColor:['#2f5bd8','#1f9d55','#e8960c','#8d5be0']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});</script>{% endif %}{% endblock %}

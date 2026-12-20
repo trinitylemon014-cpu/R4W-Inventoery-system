@@ -1,0 +1,13 @@
+{% macro badge(s) -%}
+{%- set c = {'In Stock':'green','Approved':'green','Active':'green','Good':'green','Low Stock':'amber','Pending':'amber','Under Review':'amber','Out of Stock':'red','Rejected':'red','Damaged':'red','Suspended':'red'}.get(s,'blue') -%}
+<span class="badge b-{{c}}">{{ s }}</span>
+{%- endmacro %}
+{% macro empty(icon, title, text, cols=5) -%}
+<tr><td colspan="{{cols}}" class="empty-cell"><div class="empty"><i class="bi bi-{{icon}}"></i><strong>{{title}}</strong><span>{{text}}</span></div></td></tr>
+{%- endmacro %}
+{% macro stat(icon, color, value, label) -%}
+<div class="card stat"><div class="ic {{color}}"><i class="bi bi-{{icon}}"></i></div><div><b>{{ "{:,}".format(value) }}</b><span>{{label}}</span></div></div>
+{%- endmacro %}
+{% macro item_select(items) -%}
+<select id="item" name="item" required><option value="">Select item</option>{% for i in items %}<option value="{{i[0]}}">{{i[1]}} ({{i[0]}})</option>{% endfor %}</select>
+{%- endmacro %}

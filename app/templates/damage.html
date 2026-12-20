@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Damage{% endblock %}{% block heading %}Damaged Items{% endblock %}
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-exclamation-triangle"></i> Damaged Items<span style="flex:1"></span><a href="#" class="btn btn-primary btn-sm">Report damage</a></div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>Item</th><th>Quantity</th><th>Reason</th><th>Date</th><th>Status</th>{% if role!='worker' %}<th>Actions</th>{% endif %}</tr></thead><tbody>
+{% for i,q,r,dt,s in rows %}<tr><td data-label="Item">{{i}}</td><td data-label="Quantity">{{q}}</td><td data-label="Reason">{{r}}</td><td data-label="Date">{{dt}}</td><td data-label="Status">{{ m.badge(s) }}</td>
+{% if role!='worker' %}<td data-label="Actions"><button class="ibtn edit" aria-label="Review"><i class="bi bi-pencil-square"></i></button><button class="ibtn edit" aria-label="Confirm"><i class="bi bi-check2-square"></i></button></td>{% endif %}</tr>
+{% else %}{{ m.empty('shield-check','No damage reports','Damaged items reported by workers will be listed here.',6) }}{% endfor %}</tbody></table></div></div></section>{% endblock %}

@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Settings{% endblock %}{% block heading %}Settings{% endblock %}
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-gear"></i> System Settings</div><div class="card-b"><form method="post">
+<label class="toggle"><span>Require approval for requests</span><input type="checkbox" name="approval" checked></label>
+<label class="toggle"><span>Low stock alerts</span><input type="checkbox" name="low_alerts" checked></label>
+<label class="toggle"><span>Email notifications</span><input type="checkbox" name="email"></label>
+<div class="actions" style="margin-top:1rem"><button class="btn btn-primary">Save settings</button></div></form></div></section>{% endblock %}
