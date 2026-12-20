@@ -1,0 +1,58 @@
+{% extends "base.html" %}{% block title %}Track Items{% endblock %}{% block heading %}Track Items{% endblock %}
+{% block body %}
+<form method="get" action="{{ url_for('ui.track') }}" class="card" style="margin-bottom:1rem"><div class="card-b toolbar" style="margin:0">
+<div style="flex:2 1 260px"><label for="code">Product</label><select id="code" name="code" onchange="this.form.submit()"><option value="">Select a product to track</option>
+{% for c,n,cat,q,st in items %}<option value="{{c}}" {{ 'selected' if sel and sel.item.code==c }}>{{n}} ({{c}})</option>{% endfor %}</select></div>
+<div style="flex:1 1 170px"><label for="days">Period</label><select id="days" name="days" onchange="this.form.submit()">{% for v,l in periods %}<option value="{{v}}" {{ 'selected' if v==days }}>{{l}}</option>{% endfor %}</select></div>
+<noscript><button class="btn btn-primary" style="align-self:end">Show</button></noscript></div></form>
+
+{% if not sel %}
+<div class="card"><div class="card-b empty"><i class="bi bi-graph-up-arrow"></i>
+{% if items %}<strong>Choose a product to see its full story</strong><span>You will see stock level over time, what came in and went out, where it went, and who took it.</span>
+{% else %}<strong>No products to track yet</strong><span>Add inventory items first, then come back to follow each one.</span><a class="btn btn-primary" href="{{ url_for('ui.inventory') }}">Go to inventory</a>{% endif %}</div></div>
+{% else %}
+{% set it = sel.item %}{% set t = sel.totals %}
+<section class="card" style="margin-bottom:1rem"><div class="card-b item-head">
+<div><h2>{{ it.name }}</h2><p class="mute">{{ it.code }} · {{ it.category }} · {{ it.location }}</p></div>
+<div class="item-now"><span>On hand now</span><b>{{ it.available }}</b>{{ m.badge(it.status) }}</div></div></section>
+
+<div class="grid g3">
+{{ m.stat('box-seam','blue',it.available,'Available now') }}{{ m.stat('flag','amber',it.min_level,'Minimum level') }}
+{{ m.stat('box-arrow-in-down','green',t.Received,'Received') }}{{ m.stat('send','purple',t.Issued,'Issued') }}
+{{ m.stat('arrow-return-left','blue',t.Returned,'Returned') }}{{ m.stat('exclamation-triangle','red',t.Damaged,'Damaged') }}</div>
+
+{% if not sel.has_data %}
+<div class="card" style="margin-top:1rem"><div class="card-b empty"><i class="bi bi-clock-history"></i><strong>No movements in this period</strong><span>Try a longer period, or record receiving or issuing for this item.</span></div></div>
+{% else %}
+<div class="grid g-main" style="margin-top:1rem">
+<section class="card"><div class="card-b"><h3>Stock level over time</h3><p class="mute sm">Dashed line is the minimum level.</p><div class="chart-box"><canvas id="cLevel"></canvas></div></div></section>
+<section class="card"><div class="card-b"><h3>Where it went</h3><p class="mute sm">Quantity issued by destination.</p>
+{% if sel.charts.dest %}<div class="chart-box"><canvas id="cDest"></canvas></div>{% else %}<div class="empty"><i class="bi bi-geo-alt"></i><strong>Nothing issued</strong></div>{% endif %}</div></section></div>
+<div class="grid g2" style="margin-top:1rem">
+<section class="card"><div class="card-b"><h3>In and out by month</h3><div class="chart-box"><canvas id="cMonth"></canvas></div></div></section>
+<section class="card"><div class="card-b"><h3>Who took it</h3><p class="mute sm">Quantity issued per worker.</p>
+{% if sel.charts.people %}<div class="chart-box"><canvas id="cPeople"></canvas></div>{% else %}<div class="empty"><i class="bi bi-people"></i><strong>Nothing issued</strong></div>{% endif %}</div></section></div>
+
+<section class="card" style="margin-top:1rem"><div class="card-h"><i class="bi bi-list-ul"></i> Movement history <span style="flex:1"></span>
+<span class="badge {{ 'b-green' if sel.reconciles else 'b-red' }}">{{ 'Reconciles with stock' if sel.reconciles else 'Does not reconcile' }}</span></div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>Date</th><th>Type</th><th>Quantity</th><th>Balance after</th><th>By / to</th><th>Destination / note</th></tr></thead><tbody>
+{% for e in sel.table %}<tr><td data-label="Date">{{ e.date }}</td><td data-label="Type">{{ m.badge(e.type) }}</td><td data-label="Quantity"><strong>{{ e.sign }}{{ e.qty }}</strong></td><td data-label="Balance after">{{ e.balance }}</td><td data-label="By / to">{{ e.who }}</td><td data-label="Destination">{{ e.place }}</td></tr>{% endfor %}</tbody></table></div>
+<p class="mute sm" style="margin-top:.7rem">Opening stock {{ sel.opening }} + received and returned − issued and damaged = {{ it.available }} on hand.</p></div></section>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if sel and sel.has_data %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+var D={{ sel.charts|tojson }};
+var C={navy:'#1d2575',blue:'#2f5bd8',green:'#1f9d55',purple:'#8d5be0',amber:'#e8960c',red:'#d9363e',teal:'#2a9d9a'};
+var base={responsive:true,maintainAspectRatio:false};
+new Chart(document.getElementById('cLevel'),{type:'line',data:{labels:D.level.map(function(x){return x[0]}),datasets:[
+ {label:'Stock on hand',data:D.level.map(function(x){return x[1]}),borderColor:C.blue,backgroundColor:'rgba(47,91,216,.12)',fill:true,stepped:true,pointRadius:3},
+ {label:'Minimum level',data:D.level.map(function(){return D.min}),borderColor:C.red,borderDash:[6,5],pointRadius:0,fill:false}]},
+ options:Object.assign({},base,{scales:{y:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{position:'bottom'}}})});
+new Chart(document.getElementById('cMonth'),{type:'bar',data:{labels:D.months,datasets:[
+ {label:'Received',data:D.received,backgroundColor:C.green},{label:'Issued',data:D.issued,backgroundColor:C.purple},{label:'Damaged',data:D.damaged,backgroundColor:C.red}]},
+ options:Object.assign({},base,{scales:{y:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{position:'bottom'}}})});
+if(document.getElementById('cDest'))new Chart(document.getElementById('cDest'),{type:'doughnut',data:{labels:D.dest.map(function(x){return x[0]}),datasets:[{data:D.dest.map(function(x){return x[1]}),backgroundColor:[C.blue,C.green,C.amber,C.purple,C.teal,C.red]}]},options:Object.assign({},base,{cutout:'58%',plugins:{legend:{position:'bottom'}}})});
+if(document.getElementById('cPeople'))new Chart(document.getElementById('cPeople'),{type:'bar',data:{labels:D.people.map(function(x){return x[0]}),datasets:[{label:'Issued',data:D.people.map(function(x){return x[1]}),backgroundColor:C.navy}]},options:Object.assign({},base,{indexAxis:'y',scales:{x:{beginAtZero:true,ticks:{precision:0}}},plugins:{legend:{display:false}}})});
+</script>{% endif %}{% endblock %}
