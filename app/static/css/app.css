@@ -138,3 +138,12 @@ tbody tr:hover{background:#faf9fe}
  .auth-l h2{font-size:1.25rem}.auth-l .tag{font-size:.82rem;grid-column:2}
  .auth-photo{display:none}
 }
+/* item tracking */
+.g3{grid-template-columns:repeat(3,1fr)}
+.mute{color:var(--mute);margin:.2rem 0 0}.sm{font-size:.82rem}
+.item-head{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+.item-head h2{font-size:1.4rem}
+.item-now{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.item-now span{color:var(--mute);font-size:.85rem}.item-now b{font-size:2rem;line-height:1}
+@media(max-width:991px){.g3{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:479px){.g3{grid-template-columns:1fr 1fr;gap:.6rem}}
