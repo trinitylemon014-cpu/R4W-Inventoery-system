@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create account · Ride for a Woman</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head><body>
+<div class="auth">{% set tagline = "Join the team. An administrator approves every new account." %}{% include "_welcome.html" %}
+<section class="auth-r"><form class="auth-box" method="post" novalidate>{{ csrf() }}<h2>Create your account</h2><p class="sub">Fill in your details. You can sign in once an administrator approves you.</p>
+{% macro err(k) %}{% if errors.get(k) %}<div class="field-err" role="alert">{{ errors[k] }}</div>{% endif %}{% endmacro %}
+<div class="field"><label for="name">Full name <span class="req">*</span></label><input id="name" name="name" autocomplete="name" required maxlength="80" value="{{ form.get('name','') }}">{{ err('name') }}</div>
+<div class="field"><label for="phone">Phone number <span class="req">*</span></label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0772 123456" required value="{{ form.get('phone','') }}">{{ err('phone') }}</div>
+<div class="field"><label for="sector">Sector of work <span class="req">*</span></label><select id="sector" name="sector" required><option value="">Choose your sector</option>{% for s in sectors %}<option {{ 'selected' if form.get('sector')==s }}>{{ s }}</option>{% endfor %}</select>{{ err('sector') }}</div>
+<div class="field" id="otherBox" {% if form.get('sector')!='Other' %}hidden{% endif %}><label for="sector_other">Your sector <span class="req">*</span></label><input id="sector_other" name="sector_other" maxlength="60" value="{{ form.get('sector_other','') }}">{{ err('sector_other') }}</div>
+<div class="field"><label for="password">Password <span class="req">*</span></label><div class="pw"><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required><button type="button" data-toggle-pw="password" aria-label="Show password"><i class="bi bi-eye"></i></button></div><div class="hint">At least 8 characters.</div>{{ err('password') }}</div>
+<div class="field"><label for="confirm">Confirm password <span class="req">*</span></label><input id="confirm" name="confirm" type="password" autocomplete="new-password" required>{{ err('confirm') }}</div>
+<button class="btn btn-primary btn-block" type="submit">Send sign-up for approval</button>
+<p style="text-align:center;margin-top:1rem">Already approved? <a href="{{ url_for('ui.login') }}"><strong>Sign in</strong></a></p></form></section></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script>var s=document.getElementById('sector'),o=document.getElementById('otherBox');s.addEventListener('change',function(){o.hidden=s.value!=='Other';});</script></body></html>
