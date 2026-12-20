@@ -9,16 +9,17 @@
 </head><body>
 <div class="shell">
 <aside class="sidebar" id="sidebar"><div class="brand">{% include "_logo.html" %}<span>Ride 4 a<br>Woman</span></div>
-<nav aria-label="Main">{% for ep,label,icon in nav %}<a href="{{ url_for('ui.'+ep) }}" class="{{ 'active' if endpoint==ep }}"><i class="bi bi-{{icon}}"></i>{{label}}</a>{% endfor %}</nav>
+<nav aria-label="Main">{% for ep,label,icon in nav %}<a href="{{ url_for('ui.'+ep) }}" class="{{ 'active' if endpoint==ep }}"><i class="bi bi-{{icon}}"></i>{{label}}{% if ep=='users' and pending_count %}<span class="nav-badge">{{ pending_count }}</span>{% endif %}</a>{% endfor %}</nav>
 <div class="foot"><a href="{{ url_for('ui.logout') }}"><i class="bi bi-box-arrow-left"></i>Logout</a></div></aside>
 <div class="scrim" id="scrim"></div>
 <div class="main">
 <header class="topbar"><button class="menu-btn" id="menuBtn" aria-label="Open menu"><i class="bi bi-list"></i></button>
 <span class="top-logo">{% include "_logo.html" %}</span><h1>{% block heading %}{% endblock %}</h1>
 <a class="bell" href="#" aria-label="Notifications"><i class="bi bi-bell"></i><i class="dot"></i></a>
-<div class="me"><div class="avatar">{{ 'WK' if role=='worker' else 'AD' }}</div><span>{{ 'Worker' if role=='worker' else 'Admin' }}</span></div></header>
+<div class="me"><div class="avatar">{{ me_initials }}</div><span>{{ me_name }}</span></div></header>
 <main class="content">
 {% if preview %}<div class="notice"><i class="bi bi-info-circle"></i> UI preview mode shows sample rows. Turn it off with UI_PREVIEW=0 for real data. Switch view: <a href="{{ url_for('ui.switch', role='admin') }}">Admin</a> · <a href="{{ url_for('ui.switch', role='worker') }}">Worker</a></div>{% endif %}
+{% for c,msg in get_flashed_messages(with_categories=true) %}<div class="{{ c }}" role="status">{{ msg }}</div>{% endfor %}
 {% block body %}{% endblock %}
 </main></div></div>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
