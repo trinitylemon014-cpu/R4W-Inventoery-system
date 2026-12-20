@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Receiving{% endblock %}{% block heading %}Stock Receiving{% endblock %}
 {% block body %}<section class="card"><div class="card-h"><i class="bi bi-truck"></i> Stock Receiving</div><div class="card-b split">
-<form method="post"><div class="form-grid">
+<form method="post">{{ csrf() }}<div class="form-grid">
 <div class="field"><label for="item">Item <span class="req">*</span></label>{{ m.item_select(items) }}</div>
 <div class="field"><label for="qty">Quantity <span class="req">*</span></label><input id="qty" name="qty" type="number" min="1" inputmode="numeric" placeholder="Enter quantity" required></div>
 <div class="field"><label for="sup">Supplier</label><input id="sup" name="supplier" placeholder="Supplier name"></div>
