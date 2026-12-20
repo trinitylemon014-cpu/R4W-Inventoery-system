@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}Error{% endblock %}{% block heading %}Something went wrong{% endblock %}
+{% block body %}<div class="card"><div class="card-b empty"><i class="bi bi-exclamation-circle"></i><strong>{{ msg }}</strong><a class="btn btn-primary" href="{{ url_for('ui.login') }}">Back to sign in</a></div></div>{% endblock %}
