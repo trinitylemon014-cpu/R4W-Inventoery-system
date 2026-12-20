@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block title %}Adjustments{% endblock %}{% block heading %}Stock Adjustments{% endblock %}
-{% block body %}<section class="card"><div class="card-h"><i class="bi bi-sliders"></i> New Adjustment</div><div class="card-b"><form method="post"><div class="form-grid">
+{% block body %}<section class="card"><div class="card-h"><i class="bi bi-sliders"></i> New Adjustment</div><div class="card-b"><form method="post">{{ csrf() }}<div class="form-grid">
 <div class="field"><label for="item">Item <span class="req">*</span></label>{{ m.item_select(items) }}</div>
 <div class="field"><label for="nq">New quantity <span class="req">*</span></label><input id="nq" name="new_qty" type="number" min="0" required></div>
 <div class="field full"><label for="rs">Reason <span class="req">*</span></label><textarea id="rs" name="reason" placeholder="Why is this correction needed?" required></textarea></div></div>
