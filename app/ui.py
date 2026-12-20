@@ -89,7 +89,7 @@ def login():
             else:
                 session.clear()
                 session.update(role=u["role"], name=u["name"], uid=u["id"])
-                return redirect(url_for("ui.worker_dashboard"))
+                return redirect(url_for("ui.dashboard" if u["role"] == "admin" else "ui.worker_dashboard"))
         elif d.PREVIEW and ident:   # demo login, preview mode only
             session.clear()
             session.update(role="worker" if ident.lower().startswith("w") else "admin",
@@ -160,9 +160,13 @@ ACTIONS = {"approve": ("active", "approved"), "reject": ("rejected", "rejected")
 def user_action(uid, action):
     if action not in ACTIONS:
         abort(404)
-    u = store.set_status(uid, ACTIONS[action][0], session.get("name", "Admin"))
-    if not u:
+    target = store.get_user(uid)
+    if not target:
         abort(404)
+    if target["role"] == "admin":
+        flash("Administrator accounts are managed in Render settings and cannot be changed here.", "err")
+        return redirect(url_for("ui.users"))
+    u = store.set_status(uid, ACTIONS[action][0], session.get("name", "Admin"))
     flash("%s was %s." % (u["name"], ACTIONS[action][1]), "ok")
     return redirect(url_for("ui.users"))
 
