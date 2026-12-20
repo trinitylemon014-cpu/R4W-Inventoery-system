@@ -1,5 +1,5 @@
 {% macro badge(s) -%}
-{%- set c = {'In Stock':'green','Approved':'green','Active':'green','Good':'green','Low Stock':'amber','Pending':'amber','Under Review':'amber','Out of Stock':'red','Rejected':'red','Damaged':'red','Suspended':'red'}.get(s,'blue') -%}
+{%- set c = {'In Stock':'green','Approved':'green','Active':'green','Good':'green','Low Stock':'amber','Pending':'amber','Under Review':'amber','Out of Stock':'red','Rejected':'red','Damaged':'red','Suspended':'red','Received':'green','Returned':'blue','Issued':'amber'}.get(s,'blue') -%}
 <span class="badge b-{{c}}">{{ s }}</span>
 {%- endmacro %}
 {% macro empty(icon, title, text, cols=5) -%}
