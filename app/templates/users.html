@@ -1,5 +1,14 @@
 {% extends "base.html" %}{% block title %}Users{% endblock %}{% block heading %}User Management{% endblock %}
-{% block body %}<section class="card"><div class="card-h"><i class="bi bi-people"></i> User Management<span style="flex:1"></span><a href="#" class="btn btn-green btn-sm"><i class="bi bi-plus-lg"></i> Add User</a></div><div class="card-b">
-<div class="table-wrap"><table class="stack"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-{% for n,e,r,s in rows %}<tr><td data-label="Name">{{n}}</td><td data-label="Email">{{e}}</td><td data-label="Role">{{r}}</td><td data-label="Status">{{ m.badge(s) }}</td><td data-label="Actions"><form style="display:inline" data-confirm="Suspend {{n}}?"><button class="ibtn del" aria-label="Suspend"><i class="bi bi-person-slash"></i></button></form></td></tr>
-{% else %}{{ m.empty('people','No users yet','Create the first administrator or worker account.') }}{% endfor %}</tbody></table></div></div></section>{% endblock %}
+{% block body %}
+<section class="card" style="margin-bottom:1rem"><div class="card-h"><i class="bi bi-person-check"></i> Pending approvals {% if pending %}<span class="badge b-amber">{{ pending|length }}</span>{% endif %}</div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>Name</th><th>Phone</th><th>Sector of work</th><th>Requested</th><th>Actions</th></tr></thead><tbody>
+{% for u in pending %}<tr><td data-label="Name">{{ u.name }}</td><td data-label="Phone">{{ u.phone }}</td><td data-label="Sector">{{ u.sector }}</td><td data-label="Requested">{{ u.created }}</td>
+<td data-label="Actions"><form method="post" action="{{ url_for('ui.user_action', uid=u.id, action='approve') }}" style="display:inline">{{ csrf() }}<button class="btn btn-green btn-sm"><i class="bi bi-check-lg"></i> Approve</button></form>
+<form method="post" action="{{ url_for('ui.user_action', uid=u.id, action='reject') }}" style="display:inline" data-confirm="Reject {{ u.name }}?">{{ csrf() }}<button class="btn btn-out btn-sm"><i class="bi bi-x-lg"></i> Reject</button></form></td></tr>
+{% else %}{{ m.empty('person-check','No sign-ups waiting','New account requests appear here for you to approve.') }}{% endfor %}</tbody></table></div></div></section>
+<section class="card"><div class="card-h"><i class="bi bi-people"></i> All users</div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>Name</th><th>Phone / email</th><th>Sector</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for r in rows %}<tr><td data-label="Name">{{ r.name }}</td><td data-label="Contact">{{ r.contact }}</td><td data-label="Sector">{{ r.sector }}</td><td data-label="Role">{{ r.role }}</td><td data-label="Status">{{ m.badge(r.status) }}</td>
+<td data-label="Actions">{% if r.id and r.raw=='active' %}<form method="post" action="{{ url_for('ui.user_action', uid=r.id, action='suspend') }}" style="display:inline" data-confirm="Suspend {{ r.name }}?">{{ csrf() }}<button class="btn btn-out btn-sm">Suspend</button></form>
+{% elif r.id and r.raw in ('suspended','rejected') %}<form method="post" action="{{ url_for('ui.user_action', uid=r.id, action='reactivate' if r.raw=='suspended' else 'approve') }}" style="display:inline">{{ csrf() }}<button class="btn btn-out btn-sm">{{ 'Reactivate' if r.raw=='suspended' else 'Approve' }}</button></form>{% else %}—{% endif %}</td></tr>
+{% else %}{{ m.empty('people','No users yet','Approved accounts appear here.',6) }}{% endfor %}</tbody></table></div></div></section>{% endblock %}
