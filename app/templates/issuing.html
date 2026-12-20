@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Issuing{% endblock %}{% block heading %}Issue Resources{% endblock %}
 {% block body %}<section class="card"><div class="card-h"><i class="bi bi-send"></i> Issue Resources</div><div class="card-b split">
-<form method="post" novalidate>
+<form method="post" novalidate>{{ csrf() }}
 {% if error %}<div class="err" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endif %}
 {% if ok %}<div class="ok" role="status"><i class="bi bi-check-circle"></i> {{ ok }}</div>{% endif %}
 <div class="field"><label for="item">Item <span class="req">*</span></label>{{ m.item_select(items) }}</div>
