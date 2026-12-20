@@ -3,11 +3,11 @@ from flask import (Blueprint, render_template, redirect, url_for, request, sessi
                    flash, abort)
 from markupsafe import Markup
 from werkzeug.security import generate_password_hash, check_password_hash
-from . import preview_data as d, store
+from . import preview_data as d, store, tracking
 
 bp = Blueprint("ui", __name__)
 
-ADMIN_NAV = [("dashboard", "Dashboard", "speedometer2"), ("inventory", "Inventory", "box-seam"),
+ADMIN_NAV = [("dashboard", "Dashboard", "speedometer2"), ("inventory", "Inventory", "box-seam"), ("track", "Track Items", "graph-up-arrow"),
              ("receiving", "Receiving", "truck"), ("issuing", "Issuing", "send"),
              ("returns", "Returns", "arrow-return-left"), ("damage", "Damage Reports", "exclamation-triangle"),
              ("adjustments", "Adjustments", "sliders"), ("reports", "Reports", "bar-chart-line"),
@@ -46,6 +46,10 @@ def guard():
 @bp.app_errorhandler(400)
 def bad_request(_):
     return render_template("error.html", msg="Your session expired or the form was invalid. Go back and try again."), 400
+
+@bp.app_errorhandler(404)
+def not_found(_):
+    return render_template("error.html", msg="We could not find that page or record."), 404
 
 @bp.app_context_processor
 def shell():
@@ -174,6 +178,24 @@ def worker_dashboard():
 @bp.route("/inventory")
 def inventory():
     return page("inventory.html", items=d.items())
+
+@bp.route("/track")
+@bp.route("/track/<code>")
+def track(code=None):
+    try:
+        days = int(request.args.get("days", 180))
+    except ValueError:
+        days = 180
+    if days not in [p[0] for p in tracking.PERIODS]:
+        days = 180
+    if request.args.get("code"):          # selector form (GET) -> clean URL
+        return redirect(url_for("ui.track", code=request.args["code"], days=days))
+    sel = None
+    if code:
+        sel = tracking.detail(code, days)
+        if not sel:
+            abort(404)
+    return page("track.html", items=d.items(), sel=sel, days=days, periods=tracking.PERIODS)
 
 @bp.route("/receiving")
 def receiving():
