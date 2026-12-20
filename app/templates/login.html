@@ -4,10 +4,13 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head><body>
-<div class="auth"><section class="auth-l">{% include "_logo.html" %}<h2>Ride 4 a Woman</h2><p>Inventory System</p><p><em>“Together for a Better Tomorrow”</em></p></section>
-<section class="auth-r"><form class="auth-box" method="post"><h2>Welcome Back</h2><p class="sub">Sign in to your account</p>
-<div class="field"><label for="username">Username or email</label><input id="username" name="username" autocomplete="username" required></div>
+<div class="auth">{% set tagline = "Inventory System" %}{% include "_welcome.html" %}
+<section class="auth-r"><form class="auth-box" method="post">{{ csrf() }}<h2>Welcome Back</h2><p class="sub">Sign in to your account</p>
+{% for c,msg in get_flashed_messages(with_categories=true) %}<div class="{{ c }}" role="status">{{ msg }}</div>{% endfor %}
+{% if error %}<div class="err" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endif %}
+<div class="field"><label for="username">Phone number</label><input id="username" name="username" autocomplete="username" inputmode="tel" required value="{{ ident }}"></div>
 <div class="field"><label for="password">Password</label><div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" data-toggle-pw="password" aria-label="Show password"><i class="bi bi-eye"></i></button></div></div>
 <button class="btn btn-primary btn-block" type="submit">Sign in</button>
-<p style="text-align:center;margin-top:1rem"><a href="#">Forgot password?</a></p></form></section></div>
+<p style="text-align:center;margin:1rem 0 0">New here? <a href="{{ url_for('ui.signup') }}"><strong>Create an account</strong></a></p>
+<p style="text-align:center;margin-top:.4rem"><a href="#">Forgot password?</a></p></form></section></div>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script></body></html>
