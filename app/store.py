@@ -52,6 +52,22 @@ def add_user(name, phone, sector, pw_hash):
 def list_users():
     return sorted(_load()["users"], key=lambda u: u["created"], reverse=True)
 
+def get_user(uid):
+    return next((u for u in _load()["users"] if u["id"] == uid), None)
+
+def ensure_admin(name, phone, pw_hash):
+    """Create or refresh the administrator from environment settings (runs at startup).
+    The password hash is rewritten each start, so changing the env value changes the password."""
+    with _lock:
+        data = _load()
+        u = next((x for x in data["users"] if x["phone"] == phone), None)
+        if u is None:
+            u = {"id": uuid.uuid4().hex[:10], "created": _now(), "reviewed_by": None, "reviewed_at": None}
+            data["users"].append(u)
+        u.update(name=name, phone=phone, sector="Administration", pw=pw_hash, role="admin", status="active")
+        _save(data)
+        return u
+
 def count_pending():
     return sum(1 for u in _load()["users"] if u["status"] == "pending")
 
@@ -59,7 +75,7 @@ def set_status(uid, status, by):
     with _lock:
         data = _load()
         for u in data["users"]:
-            if u["id"] == uid:
+            if u["id"] == uid and u["role"] != "admin":   # admin accounts are never changed from the UI
                 u["status"], u["reviewed_by"], u["reviewed_at"] = status, by, _now()
                 _save(data)
                 return u
