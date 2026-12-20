@@ -2,7 +2,7 @@
 {% block body %}<div class="grid g-main"><section class="card"><div class="card-h"><i class="bi bi-clipboard-check"></i> Request history</div><div class="card-b"><div class="table-wrap"><table class="stack"><thead><tr><th>ID</th><th>Item</th><th>Qty</th><th>Purpose</th><th>Destination</th><th>Status</th></tr></thead><tbody>
 {% for id,i,q,p,dest,s in rows %}<tr><td data-label="ID">{{id}}</td><td data-label="Item">{{i}}</td><td data-label="Qty">{{q}}</td><td data-label="Purpose">{{p}}</td><td data-label="Destination">{{dest}}</td><td data-label="Status">{{ m.badge(s) }}</td></tr>
 {% else %}{{ m.empty('clipboard','No requests yet','Use the form to request an item.',6) }}{% endfor %}</tbody></table></div></div></section>
-<section class="card"><div class="card-h"><i class="bi bi-plus-circle"></i> New request</div><div class="card-b"><form method="post" novalidate>
+<section class="card"><div class="card-h"><i class="bi bi-plus-circle"></i> New request</div><div class="card-b"><form method="post" novalidate>{{ csrf() }}
 {% if error %}<div class="err" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endif %}
 {% if ok %}<div class="ok" role="status"><i class="bi bi-check-circle"></i> {{ ok }}</div>{% endif %}
 <div class="field"><label for="item">Item <span class="req">*</span></label>{{ m.item_select(items) }}</div>
