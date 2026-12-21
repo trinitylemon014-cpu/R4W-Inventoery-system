@@ -15,6 +15,8 @@
 .msg strong,.msg small{display:block}.msg small{color:var(--mute);font-size:.7rem;text-align:right}
 #chatForm{display:flex;gap:.5rem;padding:.6rem}
 #chatForm input[name=text]{flex:1;min-width:0;padding:.6rem;border:1px solid var(--line);border-radius:99px;font:inherit}
+.msg{cursor:pointer}.msg.gone span{font-style:italic;color:var(--mute)}
+#msgMenu{display:flex;flex-wrap:wrap;gap:.5rem;padding:.6rem;border-top:1px solid var(--line)}#msgMenu[hidden],#msgMenu [hidden]{display:none}
 .back{display:none}
 @media(max-width:700px){.chat{grid-template-columns:1fr}.chat.open .people,.chat:not(.open) .convo{display:none}.back{display:inline}}
 </style>
@@ -25,6 +27,7 @@
 </nav>
 <section class="convo">{% if peer %}<h2><a class="back" href="{{ url_for('ui.chat') }}" aria-label="Back to chats"><i class="bi bi-arrow-left"></i></a> {{ title }}</h2>
 <div id="msgs" data-peer="{{ peer }}" aria-live="polite"></div>
+<div id="msgMenu" hidden><button type="button" class="btn btn-out btn-sm" data-scope="me">Delete for me</button><button type="button" class="btn btn-out btn-sm" data-scope="everyone">Delete for everyone</button><button type="button" class="btn btn-sm" data-scope="cancel">Cancel</button></div>
 <form id="chatForm">{{ csrf() }}<input type="hidden" name="with" value="{{ peer }}"><input name="text" maxlength="1000" autocomplete="off" placeholder="Type a message" aria-label="Message" required><button class="btn btn-primary">Send</button></form>
 {% else %}<p style="margin:auto">Choose a chat</p>{% endif %}</section></div>
 {% endblock %}
