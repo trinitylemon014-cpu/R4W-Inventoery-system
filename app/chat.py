@@ -1,0 +1,100 @@
+"""Text-only group and one-to-one chat. Stored in the temporary JSON store."""
+import json
+from flask import request, session, abort, jsonify, current_app
+from . import store, push
+from .ui import bp, page
+
+def current():
+    u = store.get_user(session.get("uid"))
+    if not u or u["status"] != "active":
+        abort(403)
+    return u
+
+def contacts(me):
+    return sorted((u for u in store.list_users() if u["status"] == "active" and u["id"] != me["id"]),
+                  key=lambda u: u["name"].lower())
+
+def conv_key(me, peer):
+    if peer == "all":
+        return "all"
+    if peer not in {u["id"] for u in contacts(me)}:
+        abort(404)
+    return "~".join(sorted((me["id"], peer)))
+
+def peer_of(me, conv):
+    """The chat id as this user sees it, or None if the chat is not theirs."""
+    if conv == "all":
+        return "all"
+    ids = conv.split("~")
+    return next(i for i in ids if i != me["id"]) if me["id"] in ids else None
+
+@bp.route("/chat")
+def chat():
+    me = current()
+    peer = request.args.get("with", "")
+    people = contacts(me)
+    if peer:
+        conv_key(me, peer)
+    title = "Everyone" if peer == "all" else next((u["name"] for u in people if u["id"] == peer), "")
+    return page("chat.html", people=people, peer=peer, title=title)
+
+@bp.route("/chat/send", methods=["POST"])
+def chat_send():
+    me = current()
+    conv = conv_key(me, request.form.get("with", ""))
+    text = request.form.get("text", "").strip()[:1000]
+    if text:
+        with store._lock:
+            data = store._load()
+            data["seq"] = data.get("seq", 0) + 1
+            msgs = data.setdefault("messages", [])
+            msgs.append({"id": data["seq"], "conv": conv, "from": me["id"], "name": me["name"],
+                         "text": text, "time": store._now()})
+            del msgs[:-3000]          # keep the newest 3000
+            store._save(data)
+        push.send(me, conv, text)
+    return jsonify(ok=True)
+
+@bp.route("/chat/poll")
+def chat_poll():
+    me = current()
+    peer, after = request.args.get("with", ""), request.args.get("after", 0, type=int)
+    conv = conv_key(me, peer) if peer else None
+    with store._lock:
+        data = store._load()
+        msgs = data.get("messages", [])
+        read = data.setdefault("read", {}).setdefault(me["id"], {})
+        shown = [m for m in msgs if m["conv"] == conv]
+        if shown and request.args.get("seen") == "1" and read.get(conv, 0) < shown[-1]["id"]:
+            read[conv] = shown[-1]["id"]
+            store._save(data)
+    unread, incoming = {}, []
+    for m in msgs:
+        p = peer_of(me, m["conv"])
+        if p and m["from"] != me["id"] and m["id"] > read.get(m["conv"], 0):
+            unread[p] = unread.get(p, 0) + 1
+            incoming.append({"id": m["id"], "peer": p, "name": m["name"], "text": m["text"]})
+    new = [{"id": m["id"], "mine": m["from"] == me["id"], "name": m["name"], "text": m["text"], "time": m["time"]}
+           for m in shown if m["id"] > after]
+    return jsonify(messages=new[-200:], unread=unread, incoming=incoming[-5:])
+
+@bp.app_context_processor
+def push_context():
+    return {"push_key": lambda: push.keys()["public"]}
+
+@bp.route("/chat/subscribe", methods=["POST"])
+def chat_subscribe():
+    me = current()
+    try:
+        sub = json.loads(request.form.get("sub", ""))
+        ok = push.subscribe(me["id"], sub)
+    except (ValueError, AttributeError):
+        ok = False
+    if not ok:
+        abort(400)
+    session["push"] = sub["endpoint"]
+    return jsonify(ok=True)
+
+@bp.route("/sw.js")
+def chat_sw():
+    return current_app.send_static_file("js/sw.js")
