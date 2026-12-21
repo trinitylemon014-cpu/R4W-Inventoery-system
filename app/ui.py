@@ -1,4 +1,4 @@
-import csv, hmac, io, secrets, uuid
+import csv, hmac, io, secrets, time, uuid
 from flask import (Blueprint, render_template, redirect, url_for, request, session,
                    flash, abort, Response)
 from markupsafe import Markup
@@ -19,7 +19,7 @@ WORKER_NAV = [("worker_dashboard", "Dashboard", "speedometer2"), ("worker_reques
 SECTORS = ["Tailoring & fashion", "Agriculture", "Health & wellness", "Education & training",
            "Trade & retail", "Food & hospitality", "Transport & logistics", "Crafts & art", "Other"]
 
-OPEN = {"login", "signup", "home", "switch", "logout"}
+OPEN = {"login", "signup", "home", "switch", "logout", "forgot", "forgot_request"}
 WORKER_OK = {"worker_dashboard", "worker_requests", "inventory", "returns", "damage", "profile"}
 
 # ---- security: CSRF + login/role guard -------------------------------------
@@ -79,6 +79,27 @@ def shell():
 
 def page(tpl, **kw):
     return render_template(tpl, **kw)
+
+# ---- recovery codes --------------------------------------------------------
+ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"   # no 0/O or 1/I/L
+
+def new_code():
+    c = "".join(secrets.choice(ALPHABET) for _ in range(12))
+    return "-".join((c[:4], c[4:8], c[8:]))
+
+def clean_code(raw):
+    return "".join(ch for ch in (raw or "").upper() if ch.isalnum())
+
+def issue_recovery(uid):
+    code = new_code()
+    store.update_user(uid, recovery=generate_password_hash(clean_code(code)))
+    return code
+
+def code_matches(u, code):
+    if u.get("recovery") and check_password_hash(u["recovery"], code):
+        return True
+    return bool(u.get("temp") and time.time() < u.get("temp_until", 0)
+                and check_password_hash(u["temp"], code))
 
 # ---- auth ------------------------------------------------------------------
 @bp.route("/")
@@ -141,9 +162,61 @@ def signup():
             if not u:
                 errors["phone"] = "An account with this phone number already exists. Sign in, or contact the administrator."
             else:
-                flash("Thank you, %s. Your sign-up has been sent. An administrator will review it, and you can sign in once it is approved." % name.split()[0], "ok")
-                return redirect(url_for("ui.login"))
+                return page("recovery_code.html", code=issue_recovery(u["id"]),
+                            note="Your sign-up was sent. You can sign in once an administrator approves it.")
     return page("signup.html", errors=errors, form=f, sectors=SECTORS)
+
+@bp.route("/forgot", methods=["GET", "POST"])
+def forgot():
+    error, f = None, request.form
+    if request.method == "POST":
+        u = store.find_by_phone(store.normalize_phone(f.get("phone")) or "")
+        pw = f.get("password", "")
+        if len(pw) < 8:
+            error = "Use at least 8 characters for the new password."
+        elif pw != f.get("confirm", ""):
+            error = "The passwords do not match."
+        elif not u or u["role"] == "admin" or not code_matches(u, clean_code(f.get("code"))):
+            error = "The phone number or code is incorrect, or the code has expired."
+        else:
+            store.update_user(u["id"], pw=generate_password_hash(pw), temp=None, temp_until=0, reset_request=None)
+            session.clear()
+            return page("recovery_code.html", code=issue_recovery(u["id"]),
+                        note="Your password was changed. Your old code no longer works.")
+    return page("forgot.html", ask=False, error=error, form=f)
+
+@bp.route("/forgot/request", methods=["GET", "POST"])
+def forgot_request():
+    error, f = None, request.form
+    if request.method == "POST":
+        name = " ".join(f.get("name", "").split())[:80]
+        phone = store.normalize_phone(f.get("phone"))
+        sector = " ".join(f.get("sector", "").split())[:60]
+        if not (name and phone and sector):
+            error = "Fill in your name, a valid phone number and your sector."
+        else:
+            u = store.find_by_phone(phone)
+            if u and u["role"] != "admin":
+                store.update_user(u["id"], reset_request={"name": name, "sector": sector, "at": store._now()})
+            flash("If that number has an account, your request was sent. The administrator will call you with a reset code.", "ok")
+            return redirect(url_for("ui.forgot"))
+    return page("forgot.html", ask=True, error=error, form=f)
+
+@bp.route("/users/<uid>/reset/<decision>", methods=["POST"])
+def reset_decision(uid, decision):   # admin only (enforced by guard)
+    u = store.get_user(uid)
+    if not u or u["role"] == "admin" or not u.get("reset_request") or decision not in ("approve", "reject"):
+        abort(404)
+    if decision == "reject":
+        store.update_user(uid, reset_request=None)
+        flash("Reset request from %s was rejected." % u["name"], "ok")
+    else:
+        code = new_code()
+        store.update_user(uid, temp=generate_password_hash(clean_code(code)),
+                          temp_until=time.time() + 86400, reset_request=None)
+        flash("Call %s on %s and give them this one-time code: %s. It works for 24 hours and is shown only once."
+              % (u["name"], u["phone"], code), "ok")
+    return redirect(url_for("ui.users"))
 
 @bp.route("/logout")
 def logout():
@@ -166,7 +239,8 @@ def users():
     rows += [dict(id=u["id"], name=u["name"], contact=u["phone"], sector=u["sector"],
                   role=u["role"].title(), status=label[u["status"]], raw=u["status"]) for u in stored]
     pending = [u for u in stored if u["status"] == "pending"]
-    return page("users.html", rows=rows, pending=pending)
+    resets = [u for u in stored if u.get("reset_request")]
+    return page("users.html", rows=rows, pending=pending, resets=resets)
 
 ACTIONS = {"approve": ("active", "approved"), "reject": ("rejected", "rejected"),
            "suspend": ("suspended", "suspended"), "reactivate": ("active", "reactivated")}
@@ -442,6 +516,20 @@ def worker_requests():
             ok = "Destination recorded. Saving to the database is connected in the next phase."
     return page("worker_requests.html", rows=d.requests(), items=catalog(), error=error, ok=ok, form=request.form)
 
-@bp.route("/profile")
+@bp.route("/profile", methods=["GET", "POST"])
 def profile():
+    u = store.get_user(session.get("uid"))
+    if request.method == "POST" and u and u["role"] != "admin":
+        f = request.form
+        if not check_password_hash(u["pw"], f.get("current", "")):
+            flash("Your current password is incorrect.", "err")
+        elif f.get("do") == "code":
+            return page("recovery_code.html", code=issue_recovery(u["id"]),
+                        note="This replaces any earlier recovery code.")
+        elif len(f.get("new", "")) < 8:
+            flash("Use at least 8 characters for the new password.", "err")
+        else:
+            store.update_user(u["id"], pw=generate_password_hash(f["new"]))
+            flash("Your password was updated.", "ok")
+        return redirect(url_for("ui.profile"))
     return page("profile.html")
