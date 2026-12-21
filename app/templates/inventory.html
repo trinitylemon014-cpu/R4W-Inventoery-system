@@ -1,12 +1,30 @@
 {% extends "base.html" %}{% block title %}Inventory{% endblock %}{% block heading %}Inventory Management{% endblock %}
-{% block body %}<section class="card"><div class="card-b">
-<div class="toolbar"><div class="grow search"><i class="bi bi-search"></i><input type="search" placeholder="Search items…" aria-label="Search items"></div>
-<select aria-label="Category"><option>All Categories</option><option>Equipment</option><option>Fabric</option><option>Material</option><option>Tool</option></select>
-<select aria-label="Status"><option>All Status</option><option>In Stock</option><option>Low Stock</option><option>Out of Stock</option></select>
-{% if role!='worker' %}<a href="#" class="btn btn-green"><i class="bi bi-plus-lg"></i> Add Item</a>{% endif %}</div>
+{% block body %}
+{% if role!='worker' %}<div class="page-actions">
+<a href="{{ url_for('ui.item_new') }}" class="btn btn-green"><i class="bi bi-plus-lg"></i> Add Item</a>
+<a href="{{ url_for('ui.import_items') }}" class="btn btn-out"><i class="bi bi-upload"></i> Import CSV / Excel / PDF</a>
+<a href="{{ url_for('ui.categories') }}" class="btn btn-out"><i class="bi bi-tags"></i> Categories</a></div>{% endif %}
+<section class="card"><div class="card-b">
+<form method="get" class="toolbar">
+<div class="grow search"><i class="bi bi-search"></i><input type="search" name="q" value="{{ a.q }}" placeholder="Search by name, code, category or location…" aria-label="Search items"></div>
+<select name="category" aria-label="Category" onchange="this.form.submit()"><option value="">All Categories</option>{% for c in cats %}<option {{ 'selected' if a.category==c }}>{{ c }}</option>{% endfor %}</select>
+<select name="status" aria-label="Status" onchange="this.form.submit()"><option value="">All Status</option>{% for s in ['In Stock','Low Stock','Out of Stock'] + (['Inactive'] if role!='worker' else []) %}<option {{ 'selected' if a.status==s }}>{{ s }}</option>{% endfor %}</select>
+<select name="sort" aria-label="Sort" onchange="this.form.submit()"><option value="">Name A–Z</option><option value="newest" {{ 'selected' if a.sort=='newest' }}>Newest first</option><option value="stock" {{ 'selected' if a.sort=='stock' }}>Lowest stock first</option></select>
+<button class="btn btn-primary" type="submit">Search</button></form>
 <div class="table-wrap"><table class="stack"><thead><tr><th>Item Code</th><th>Item Name</th><th>Category</th><th>Available</th><th>Status</th>{% if role!='worker' %}<th>Actions</th>{% endif %}</tr></thead><tbody>
-{% for c,n,cat,q,st in items %}<tr><td data-label="Item Code">{{c}}</td><td data-label="Item Name">{% if role!='worker' %}<a href="{{ url_for('ui.track', code=c) }}"><strong>{{n}}</strong></a>{% else %}{{n}}{% endif %}</td><td data-label="Category">{{cat}}</td><td data-label="Available">{{q}}</td><td data-label="Status">{{ m.badge(st) }}</td>
-{% if role!='worker' %}<td data-label="Actions"><a class="ibtn edit" href="{{ url_for('ui.track', code=c) }}" aria-label="Track {{n}}" title="Track"><i class="bi bi-graph-up-arrow"></i></a><button class="ibtn edit" aria-label="Edit"><i class="bi bi-pencil-square"></i></button><form style="display:inline" data-confirm="Deactivate this item?"><button class="ibtn del" aria-label="Deactivate"><i class="bi bi-trash"></i></button></form></td>{% endif %}</tr>
-{% else %}{{ m.empty('box-seam','No inventory items yet','Add your first item to start tracking stock.',6) }}{% endfor %}</tbody></table></div>
-{% if items %}<div class="pager"><span>Showing 1 to {{items|length}} of {{items|length}} items</span><div class="pg"><a class="on" href="#">1</a><a href="#">2</a><a href="#">3</a></div></div>{% endif %}
+{% for r in rows %}<tr><td data-label="Item Code">{{ r.code }}</td>
+<td data-label="Item Name">{% if role!='worker' %}<a href="{{ url_for('ui.track', code=r.code) }}"><strong>{{ r.name }}</strong></a>{% else %}{{ r.name }}{% endif %}</td>
+<td data-label="Category">{{ r.category }}</td><td data-label="Available">{{ r.qty }} {{ r.unit }}</td>
+<td data-label="Status">{% if r.active %}{{ m.badge(r.status) }}{% else %}<span class="badge b-red">Inactive</span>{% endif %}</td>
+{% if role!='worker' %}<td data-label="Actions">
+<a class="ibtn edit" href="{{ url_for('ui.track', code=r.code) }}" aria-label="Track {{ r.name }}" title="Track"><i class="bi bi-graph-up-arrow"></i></a>
+{% if r.sample %}<span class="badge b-blue">Sample</span>{% else %}
+<a class="ibtn edit" href="{{ url_for('ui.item_edit', code=r.code) }}" aria-label="Edit {{ r.name }}" title="Edit"><i class="bi bi-pencil-square"></i></a>
+<form method="post" action="{{ url_for('ui.item_toggle', code=r.code) }}" style="display:inline" data-confirm="{{ 'Deactivate' if r.active else 'Reactivate' }} {{ r.name }}? History is always kept.">{{ csrf() }}
+<button class="ibtn {{ 'del' if r.active else 'edit' }}" aria-label="{{ 'Deactivate' if r.active else 'Reactivate' }}" title="{{ 'Deactivate' if r.active else 'Reactivate' }}"><i class="bi bi-{{ 'archive' if r.active else 'arrow-counterclockwise' }}"></i></button></form>{% endif %}</td>{% endif %}</tr>
+{% else %}{% if has_any %}{{ m.empty('search','No items match your search','Try a different word or clear the filters.',6) }}
+{% else %}<tr><td colspan="6" class="empty-cell"><div class="empty"><i class="bi bi-box-seam"></i><strong>No inventory items yet</strong><span>{% if role!='worker' %}Add your first item, or import a whole list from a file.{% else %}Items will appear here once the store manager adds them.{% endif %}</span>
+{% if role!='worker' %}<div class="actions"><a class="btn btn-green" href="{{ url_for('ui.item_new') }}"><i class="bi bi-plus-lg"></i> Add Item</a><a class="btn btn-out" href="{{ url_for('ui.import_items') }}"><i class="bi bi-upload"></i> Import file</a></div>{% endif %}</div></td></tr>{% endif %}{% endfor %}</tbody></table></div>
+{% if total %}<div class="pager"><span>Showing {{ first }} to {{ last }} of {{ total }} item{{ '' if total==1 else 's' }}</span>
+<div class="pg">{% for n in range(1, pages+1) %}<a class="{{ 'on' if n==pg }}" href="{{ url_for('ui.inventory', page=n, **args) }}">{{ n }}</a>{% endfor %}</div></div>{% endif %}
 </div></section>{% endblock %}
