@@ -285,7 +285,7 @@ def worker_dashboard():
         takes = store.takes_by(session.get("uid"))
         st = {"available": sum(i["qty"] for i in store.list_items() if i["active"]),
               "requests": len(takes), "issued": sum(t["qty"] for t in takes), "returns": len(store.returns_list(session.get("uid")))}
-        activity = [("Took %d of %s" % (t["qty"], t["name"]), t["time"]) for t in takes[:5]]
+        activity = [("Took %g of %s" % (t["qty"], t["name"]), t["time"]) for t in takes[:5]]
     return page("worker_dashboard.html", s=st, activity=activity)
 
 PER_PAGE = 10
@@ -424,7 +424,7 @@ def import_items():
     except inv.FileProblem as e:
         return page("import.html", pv=None, error=str(e))
     existing = {i["code"] for i in store.list_items()} | reserved_codes()
-    pv = inv.preview(recs, existing, store.category_names())
+    pv = inv.preview(recs, existing, store.category_names(), store.list_items())
     token = uuid.uuid4().hex
     store.save_import(token, {"filename": f.filename[:120], "rows": pv["ok"], "by": me()})
     session["import_token"] = token
@@ -506,7 +506,7 @@ def stock_form():
     if holder and not admin and holder != u["id"]:
         abort(403)
     try:
-        qty = int(request.form.get("qty", ""))
+        qty = round(float(request.form.get("qty", "")), 2)
     except ValueError:
         qty = 0
     return u, admin, holder, code, qty
@@ -523,7 +523,7 @@ def returns():
     mine = None if admin else u["id"]
     rows = [(t["name"] + (" (%s)" % t["who"] if admin else ""), t["qty"], "Good", t["time"], "Returned")
             for t in store.returns_list(mine)]
-    options = [("%s|%s" % (h["uid"], h["code"]), "%s: %d with %s" % (h["name"], h["qty"], h["who"] if admin else "you"))
+    options = [("%s|%s" % (h["uid"], h["code"]), "%s: %g with %s" % (h["name"], h["qty"], h["who"] if admin else "you"))
                for h in store.held(mine)]
     return page("returns.html", rows=rows, options=options, error=error,
                 show=bool(error) or "new" in request.args)
@@ -539,9 +539,9 @@ def damage():
             flash("Damage reported. The administrator will review it.", "ok")
             return redirect(url_for("ui.damage"))
     mine = None if admin else u["id"]
-    options = [("%s|%s" % (h["uid"], h["code"]), "%s: %d with %s" % (h["name"], h["qty"], h["who"] if admin else "you"))
+    options = [("%s|%s" % (h["uid"], h["code"]), "%s: %g with %s" % (h["name"], h["qty"], h["who"] if admin else "you"))
                for h in store.held(mine)]
-    options += [("|" + i["code"], "%s: %d in the store" % (i["name"], i["qty"]))
+    options += [("|" + i["code"], "%s: %g in the store" % (i["name"], i["qty"]))
                 for i in store.list_items() if i["active"] and i["qty"] > 0]
     return page("damage.html", rows=store.damage_list(mine), options=options, error=error,
                 show=bool(error) or "new" in request.args)
@@ -582,7 +582,7 @@ def worker_requests():
         dest, error = check_destination()
         purpose = f.get("purpose", "").strip()[:200]
         try:
-            qty = int(f.get("qty", ""))
+            qty = round(float(f.get("qty", "")), 2)
         except ValueError:
             qty = 0
         if not error and not purpose:
