@@ -12,5 +12,5 @@
 <div class="field"><label for="password">Password</label><div class="pw"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" data-toggle-pw="password" aria-label="Show password"><i class="bi bi-eye"></i></button></div></div>
 <button class="btn btn-primary btn-block" type="submit">Sign in</button>
 <p style="text-align:center;margin:1rem 0 0">New here? <a href="{{ url_for('ui.signup') }}"><strong>Create an account</strong></a></p>
-<p style="text-align:center;margin-top:.4rem"><a href="#">Forgot password?</a></p></form></section></div>
+<p style="text-align:center;margin-top:.4rem"><a href="{{ url_for('ui.forgot') }}">Forgot password?</a></p></form></section></div>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script></body></html>
