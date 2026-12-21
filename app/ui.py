@@ -20,7 +20,7 @@ SECTORS = ["Tailoring & fashion", "Agriculture", "Health & wellness", "Education
            "Trade & retail", "Food & hospitality", "Transport & logistics", "Crafts & art", "Other"]
 
 OPEN = {"login", "signup", "home", "switch", "logout", "forgot", "forgot_request", "chat_sw"}
-WORKER_OK = {"worker_dashboard", "worker_requests", "inventory", "returns", "damage", "profile", "chat", "chat_send", "chat_poll", "chat_subscribe"}
+WORKER_OK = {"worker_dashboard", "worker_requests", "inventory", "returns", "damage", "profile", "chat", "chat_send", "chat_poll", "chat_subscribe", "chat_delete"}
 
 # ---- security: CSRF + login/role guard -------------------------------------
 def _csrf():
