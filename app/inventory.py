@@ -39,9 +39,9 @@ def _int(v, label):
         n = Decimal(s)
     except InvalidOperation:
         return None, "%s must be a whole number." % label
-    if n != n.to_integral_value() or n < 0 or n > 10_000_000:
-        return None, "%s must be a whole number of 0 or more." % label
-    return int(n), None
+    if n < 0 or n > 10_000_000:
+        return None, "%s must be a number of 0 or more." % label
+    return (int(n) if n == n.to_integral_value() else round(float(n), 2)), None
 
 def validate_item(raw, from_import=False):
     """Returns (clean, errors) where errors maps field -> message."""
@@ -97,21 +97,56 @@ def validate_item(raw, from_import=False):
 # ---------------------------- file reading ----------------------------
 def read_table(filename, data):
     ext = (filename.rsplit(".", 1)[-1] if "." in filename else "").lower()
-    if ext == "xls":
-        raise FileProblem("Old Excel (.xls) files are not supported. Open it in Excel and save it as .xlsx or .csv.")
-    if ext not in ("csv", "xlsx", "pdf"):
-        raise FileProblem("Upload a .csv, .xlsx or .pdf file.")
     if not data:
         raise FileProblem("The file is empty.")
-    if ext == "xlsx":
-        if not data.startswith(b"PK"):
-            raise FileProblem("This does not look like a real Excel (.xlsx) file.")
-        return _xlsx(data), None
-    if ext == "pdf":
-        if not data.startswith(b"%PDF"):
-            raise FileProblem("This does not look like a real PDF file.")
+    if data.startswith(b"%PDF"):
         return _pdf(data)
-    return _csv(data), None
+    if ext in ("xlsx", "xlsm", "xltx"):
+        return _excel(data, _xlsx_sheets)
+    if ext == "xls":
+        return _excel(data, _xls_sheets)
+    if ext == "docx":
+        return _docx(data), None
+    if ext in ("csv", "tsv", "txt", ""):
+        return _csv(data), None
+    raise FileProblem("Upload an Excel, CSV, text, Word (.docx) or PDF file. Photos and scans cannot be read.")
+
+def _xlsx_sheets(data):
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    for ws in wb.worksheets:
+        if ws.sheet_state == "visible":
+            yield ws.title, [list(r) for r, _ in zip(ws.iter_rows(values_only=True), range(MAX_ROWS + 50))]
+
+def _xls_sheets(data):
+    import xlrd
+    for ws in xlrd.open_workbook(file_contents=data).sheets():
+        yield ws.name, [ws.row_values(i) for i in range(min(ws.nrows, MAX_ROWS + 50))]
+
+def _excel(data, sheets):
+    """Use the last sheet that has stock in it (daily and monthly reports put the newest last)."""
+    try:
+        found = list(sheets(data))
+    except Exception:
+        raise FileProblem("We could not read this Excel file. Check that it is not password protected or damaged.")
+    for title, rows in reversed(found):
+        try:
+            if any(_amount(r["qty"]) not in (None, "0") for r in to_records(rows)):
+                note = "Read the sheet “%s”." % title
+                return rows, note + (" The file has %d sheets." % len(found) if len(found) > 1 else "")
+        except FileProblem:
+            pass
+    return (found[-1][1] if found else []), None
+
+def _docx(data):
+    import zipfile
+    from xml.etree import ElementTree
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    try:
+        root = ElementTree.fromstring(zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml"))
+    except Exception:
+        raise FileProblem("We could not read this Word file.")
+    return [["".join(t.text or "" for t in c.iter(w + "t")) for c in row.findall(w + "tc")] for row in root.iter(w + "tr")]
 
 def _csv(data):
     try:
@@ -163,51 +198,96 @@ def _pdf(data):
                 table.append(parts)
     return table, "Read from PDF text. Please check every row below carefully before importing."
 
+# Heading words, best first. "Closing" beats "opening" because it is the current stock.
+WORDS = {
+    "qty": ["closing", "balance", "current stock", "available", "in stock", "quantity", "qty", "stock", "count", "opening", "number"],
+    "name": ["item name", "items", "item", "product", "particulars", "material", "article", "commodity", "name", "description"],
+    "unit": ["unit of measure", "uom", "units", "unit"],
+    "code": ["item code", "inventory code", "sku", "code"],
+    "category": ["category", "group", "type"],
+    "min_level": ["minimum", "min level", "reorder", "threshold", "min"],
+    "location": ["location"], "supplier": ["supplier", "vendor"], "price": ["price", "cost"],
+}
+
 def _map_header(row):
-    m, used = {}, set()
-    norm = [_norm(c) for c in row]
-    for key, names in ALIASES.items():
-        for i, h in enumerate(norm):
-            if i not in used and h in names:
-                m[key] = i
-                used.add(i)
+    norm, m = [_norm(c) for c in row], {}
+    for key in ("code", "min_level", "price", "unit", "name", "qty", "category", "location", "supplier"):
+        for word in WORDS[key]:
+            hit = next((i for i, h in enumerate(norm) if i not in m.values() and len(h) < 40
+                        and re.search(r"\b%s\b" % word, h)), None)
+            if hit is not None:
+                m[key] = hit
                 break
     return m
 
+def _amount(v):
+    """'1,200', '3 pcs', 66.5, '-' or blank -> a plain number as text; None if there is no number."""
+    s = str(v if v is not None else "").replace(",", "").strip()
+    if s in ("", "-", "nil", "Nil", "NIL"):
+        return "0"
+    hit = re.match(r"-?\d+(\.\d+)?", s)
+    return "%.10g" % round(float(hit.group()), 2) if hit else None
+
+def _guess(table):
+    """No usable headings: judge the columns by what is in them."""
+    width = max((len(r) for r in table), default=0)
+    cols = [[str(r[i]).strip() for r in table if i < len(r) and r[i] not in (None, "")] for i in range(width)]
+    words = [len({v for v in c if re.search("[A-Za-z]{2}", v)}) for c in cols]
+    nums = [i for i, c in enumerate(cols) if c and sum(bool(re.fullmatch(r"[\d.,]+", v)) for v in c) > len(c) / 2]
+    if not words or max(words) < 1 or not nums:
+        return {}
+    name = words.index(max(words))
+    return {"name": name, "qty": nums[-1]}
+
 def to_records(table):
-    hi, m = None, {}
-    for i, row in enumerate(table[:15]):
-        m = _map_header(row)
-        if "name" in m and "qty" in m:
-            hi = i
+    hi, m = -1, {}
+    for i, row in enumerate(table[:30]):
+        got = _map_header(row)
+        if "name" in got and "qty" in got:
+            hi, m = i, got
             break
-    if hi is None:
-        found = [str(c).strip() for c in (table[0] if table else []) if str(c or "").strip()]
-        raise FileProblem("We could not find the required columns “Item Name” and “Quantity”. "
-                          "Columns we found: %s. Download the template to see the expected layout."
-                          % (", ".join(found[:10]) or "none"))
-    hdr = [_norm(c) for c in table[hi]]
-    recs = []
+    if hi < 0:
+        m = _guess(table)
+    if not m:
+        raise FileProblem("We could not find a list of item names with quantities in this file.")
+    hdr = [_norm(c) for c in table[hi]] if hi >= 0 else None
+    recs, section = [], ""
     for ri, r in enumerate(table[hi + 1:], start=hi + 2):
-        if not any(str(c if c is not None else "").strip() for c in r):
+        cells = [str(c).strip() for c in r if c not in (None, "")]
+        rec = {k: (r[i] if i < len(r) else None) for k, i in m.items()}
+        name = str(rec.get("name") or "").strip()
+        if not name or [_norm(c) for c in r] == hdr or re.match(r"(sub ?|grand )?total", _norm(name)):
             continue
-        if [_norm(c) for c in r] == hdr:      # repeated header row (common in PDFs)
+        if len(cells) == 1:          # a lone title inside the list is a section: use it as the category
+            section = name.title()
             continue
-        recs.append({"row": ri, **{k: (r[i] if i < len(r) else None) for k, i in m.items()}})
+        rec["category"] = rec.get("category") or section
+        number = _amount(rec.get("qty"))
+        rec["qty"] = rec.get("qty") if number is None else number
+        recs.append({"row": ri, **rec})
+    if hi < 0 and len(recs) > 1 and not isinstance(_amount(recs[0]["qty"]), str):
+        recs = recs[1:]          # the first line was a heading we did not recognise
     if not recs:
-        raise FileProblem("The file has column headings but no item rows.")
+        raise FileProblem("We found the headings but no item rows.")
     if len(recs) > MAX_ROWS:
         raise FileProblem("The file has more than %d rows. Split it into smaller files." % MAX_ROWS)
     return recs
 
-def preview(recs, existing_codes, category_names):
+def preview(recs, existing_codes, category_names, items=()):
+    by_name = {}
+    for i in items:
+        by_name.setdefault((_norm(i["name"]), _norm(i["unit"])), []).append(i["code"])
     existing = {c.upper() for c in existing_codes}
     known = {re.sub(r"[^a-z0-9]+", "-", n.lower()).strip("-") for n in category_names}
     seen, rows, ok, newcats = set(), [], [], {}
     for rec in recs:
         clean, errs = validate_item(rec, from_import=True)
+        same = by_name.get((_norm(clean["name"]), _norm(clean["unit"])))
+        if same:
+            clean["update"] = same.pop(0)
+            clean["code"] = clean["update"]
         code = clean["code"]
-        if code and "code" not in errs:
+        if not same and "update" not in clean and code and "code" not in errs:
             if code in existing:
                 errs["code"] = "Code already exists in inventory."
             elif code in seen:
@@ -218,7 +298,7 @@ def preview(recs, existing_codes, category_names):
         if not errs:
             ok.append(clean)
             slug = re.sub(r"[^a-z0-9]+", "-", clean["category"].lower()).strip("-")
-            if slug not in known:
+            if slug not in known and "update" not in clean:
                 newcats.setdefault(slug, clean["category"])
     return {"rows": rows, "ok": ok, "new_categories": list(newcats.values()),
             "total": len(rows), "ready": len(ok), "problems": len(rows) - len(ok)}
