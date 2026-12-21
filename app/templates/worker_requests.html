@@ -5,7 +5,7 @@
 <section class="card"><div class="card-h"><i class="bi bi-box-arrow-up"></i> Record and take</div><div class="card-b"><form method="post">{{ csrf() }}
 {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
 <div class="field"><label for="item">Item</label><select id="item" name="item" required><option value="">Select item</option>{% for i in items %}<option value="{{ i.code }}" {{ 'selected' if form.get('item')==i.code }}>{{ i.name }} ({{ i.qty }} {{ i.unit }} left)</option>{% endfor %}</select></div>
-<div class="field"><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="1" step="1" required value="{{ form.get('qty','') }}"></div>
+<div class="field"><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="0.01" step="any" required value="{{ form.get('qty','') }}"></div>
 <div class="field"><label for="destination">Destination</label><input id="destination" name="destination" required minlength="2" maxlength="200" value="{{ form.get('destination','') }}"></div>
 <div class="field"><label for="purpose">Purpose</label><input id="purpose" name="purpose" required maxlength="200" value="{{ form.get('purpose','') }}"></div>
 <button class="btn btn-primary btn-block">Record and take</button></form></div></section></div>{% endblock %}
