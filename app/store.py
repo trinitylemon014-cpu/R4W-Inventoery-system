@@ -275,7 +275,89 @@ def take_item(code, qty, uid, who, dest, purpose):
     return None
 
 def takes_by(uid):
-    return [t for t in reversed(_load()["txns"]) if t.get("uid") == uid]
+    return [t for t in reversed(_load()["txns"]) if t.get("uid") == uid and t["type"] == "Issued"]
+
+# --- returns and damage ---
+def _held(data, uid=None):
+    """What workers still have: taken, minus returned, minus damage waiting for review."""
+    out = {}
+    for t in data["txns"]:
+        if t.get("uid") and t["type"] in ("Issued", "Returned"):
+            h = out.setdefault((t["uid"], t["code"]), {"uid": t["uid"], "code": t["code"], "who": t["who"], "qty": 0})
+            h["qty"] += t["qty"] if t["type"] == "Issued" else -t["qty"]
+    for r in data.get("damage", []):
+        if r["status"] == "Pending" and (r["held_by"], r["code"]) in out:
+            out[(r["held_by"], r["code"])]["qty"] -= r["qty"]
+    names = {i["code"]: i["name"] for i in data["items"]}
+    return [dict(h, name=names.get(h["code"], h["code"])) for h in out.values()
+            if h["qty"] > 0 and (uid is None or h["uid"] == uid)]
+
+def held(uid=None):
+    return _held(_load(), uid)
+
+def _move(data, it, kind, qty, who, place, **extra):
+    it["qty"] += qty if kind == "Returned" else -qty
+    it["updated"] = _now()
+    data["txns"].append(dict(code=it["code"], name=it["name"], date=datetime.date.today().isoformat(), type=kind,
+                             qty=qty, balance=it["qty"], who=who, place=place, time=_now(), **extra))
+
+def _item(data, code):
+    return next((i for i in data["items"] if i["code"] == code), None)
+
+def return_item(holder, code, qty, by):
+    with _lock:
+        data = _load()
+        h = next((x for x in _held(data, holder) if x["code"] == code), None)
+        it = _item(data, code)
+        if not h or not it:
+            return "Choose an item that has been taken."
+        if not 1 <= qty <= h["qty"]:
+            return "Enter a quantity from 1 to %d." % h["qty"]
+        _move(data, it, "Returned", qty, h["who"], "Store", uid=holder)
+        _log(data, by, "Returned %d of %s - %s" % (qty, code, it["name"]))
+        _save(data)
+
+def report_damage(holder, code, qty, reason, uid, who):
+    """holder is the worker who has the item, or "" for stock in the store."""
+    with _lock:
+        data = _load()
+        it = _item(data, code)
+        if holder:
+            left = next((x["qty"] for x in _held(data, holder) if x["code"] == code), 0)
+        else:
+            left = it["qty"] if it else 0
+        if not it or left < 1:
+            return "Choose an item."
+        if not 1 <= qty <= left:
+            return "Enter a quantity from 1 to %d." % left
+        data.setdefault("damage", []).append({"id": uuid.uuid4().hex[:10], "code": code, "name": it["name"], "qty": qty,
+            "reason": reason, "held_by": holder, "by": uid, "who": who, "time": _now(), "status": "Pending"})
+        _log(data, who, "Reported %d of %s - %s as damaged: %s" % (qty, code, it["name"], reason))
+        _save(data)
+
+def decide_damage(rid, approve, by):
+    with _lock:
+        data = _load()
+        r = next((x for x in data.get("damage", []) if x["id"] == rid and x["status"] == "Pending"), None)
+        if not r:
+            return "That report was already reviewed."
+        it = _item(data, r["code"])
+        if approve:
+            if r["held_by"]:     # comes back from the worker, then is written off
+                _move(data, it, "Returned", r["qty"], r["who"], "Damaged item", uid=r["held_by"], damaged=True)
+            if it["qty"] < r["qty"]:
+                return "There is not enough stock left to write off."
+            _move(data, it, "Damaged", r["qty"], r["who"], r["reason"])
+        r["status"] = "Approved" if approve else "Rejected"
+        _log(data, by, "%s damage report: %d of %s - %s" % (r["status"], r["qty"], r["code"], r["name"]))
+        _save(data)
+
+def returns_list(uid=None):
+    return [t for t in reversed(_load()["txns"]) if t["type"] == "Returned" and t.get("uid")
+            and not t.get("damaged") and (uid is None or t["uid"] == uid)]
+
+def damage_list(uid=None):
+    return [r for r in reversed(_load().get("damage", [])) if uid is None or uid in (r["by"], r["held_by"])]
 
 # --- pending import previews (files in instance/imports, removed after 1 hour) ---
 def save_import(token, payload):
