@@ -3,7 +3,7 @@
 {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
 {% if options %}<form method="post" action="{{ url_for('ui.damage') }}">{{ csrf() }}
 <div class="field"><label for="item">Item</label><select id="item" name="item" required><option value="">Select item</option>{% for v,label in options %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></div>
-<div class="field"><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="1" required></div>
+<div class="field"><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="0.01" step="any" required></div>
 <div class="field"><label for="reason">What happened?</label><input id="reason" name="reason" required maxlength="200"></div>
 <button class="btn btn-primary">Send report</button> <a class="btn btn-out" href="{{ url_for('ui.damage') }}">Cancel</a></form>
 {% else %}<p>There is nothing to choose yet.</p>{% endif %}</div></section>{% endif %}
