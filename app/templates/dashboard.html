@@ -5,7 +5,7 @@
 {{ m.stat('send','amber',s.issued,'Issued') }}{{ m.stat('exclamation-triangle','red',s.low,'Low Stock') }}</div>
 <div class="grid g-main" style="margin-top:1rem">
 <section class="card"><div class="card-b"><h3>Monthly Stock Movement</h3>
-{% if s.total %}<div class="chart-box"><canvas id="mv"></canvas></div>{% else %}<div class="empty"><i class="bi bi-bar-chart"></i><strong>No stock movement yet</strong><span>Receive or issue stock to see monthly trends.</span></div>{% endif %}</div></section>
+{% if mv.received|sum or mv.issued|sum %}<div class="chart-box"><canvas id="mv"></canvas></div>{% else %}<div class="empty"><i class="bi bi-bar-chart"></i><strong>No stock movement yet</strong><span>Receive or issue stock to see monthly trends.</span></div>{% endif %}</div></section>
 <section class="card"><div class="card-b"><h3>Stock Distribution</h3>
 {% if dist %}<div class="chart-box"><canvas id="ds"></canvas></div>{% else %}<div class="empty"><i class="bi bi-pie-chart"></i><strong>Nothing to show</strong><span>Add inventory to see the split.</span></div>{% endif %}</div></section></div>
 <div class="grid g2" style="margin-top:1rem">
