@@ -284,7 +284,7 @@ def worker_dashboard():
     if not d.PREVIEW:
         takes = store.takes_by(session.get("uid"))
         st = {"available": sum(i["qty"] for i in store.list_items() if i["active"]),
-              "requests": len(takes), "issued": sum(t["qty"] for t in takes), "returns": 0}
+              "requests": len(takes), "issued": sum(t["qty"] for t in takes), "returns": len(store.returns_list(session.get("uid")))}
         activity = [("Took %d of %s" % (t["qty"], t["name"]), t["time"]) for t in takes[:5]]
     return page("worker_dashboard.html", s=st, activity=activity)
 
@@ -496,13 +496,63 @@ def issuing():
             ok = "Destination recorded. Saving to the database is connected in the next phase."
     return page("issuing.html", items=catalog(), error=error, ok=ok, form=request.form)
 
-@bp.route("/returns")
-def returns():
-    return page("returns.html", rows=d.returns())
+def stock_form():
+    """Common fields of the return and damage forms. Item values are "holder|code"."""
+    u = store.get_user(session.get("uid"))
+    if not u:
+        abort(403)
+    admin = u["role"] == "admin"
+    holder, _, code = request.form.get("item", "").partition("|")
+    if holder and not admin and holder != u["id"]:
+        abort(403)
+    try:
+        qty = int(request.form.get("qty", ""))
+    except ValueError:
+        qty = 0
+    return u, admin, holder, code, qty
 
-@bp.route("/damage")
+@bp.route("/returns", methods=["GET", "POST"])
+def returns():
+    u, admin, holder, code, qty = stock_form()
+    error = None
+    if request.method == "POST":
+        error = store.return_item(holder, code, qty, u["name"])
+        if not error:
+            flash("Return recorded.", "ok")
+            return redirect(url_for("ui.returns"))
+    mine = None if admin else u["id"]
+    rows = [(t["name"] + (" (%s)" % t["who"] if admin else ""), t["qty"], "Good", t["time"], "Returned")
+            for t in store.returns_list(mine)]
+    options = [("%s|%s" % (h["uid"], h["code"]), "%s: %d with %s" % (h["name"], h["qty"], h["who"] if admin else "you"))
+               for h in store.held(mine)]
+    return page("returns.html", rows=rows, options=options, error=error,
+                show=bool(error) or "new" in request.args)
+
+@bp.route("/damage", methods=["GET", "POST"])
 def damage():
-    return page("damage.html", rows=d.damaged())
+    u, admin, holder, code, qty = stock_form()
+    error = None
+    if request.method == "POST":
+        reason = request.form.get("reason", "").strip()[:200]
+        error = store.report_damage(holder, code, qty, reason, u["id"], u["name"]) if reason else "Say what happened."
+        if not error:
+            flash("Damage reported. The administrator will review it.", "ok")
+            return redirect(url_for("ui.damage"))
+    mine = None if admin else u["id"]
+    options = [("%s|%s" % (h["uid"], h["code"]), "%s: %d with %s" % (h["name"], h["qty"], h["who"] if admin else "you"))
+               for h in store.held(mine)]
+    options += [("|" + i["code"], "%s: %d in the store" % (i["name"], i["qty"]))
+                for i in store.list_items() if i["active"] and i["qty"] > 0]
+    return page("damage.html", rows=store.damage_list(mine), options=options, error=error,
+                show=bool(error) or "new" in request.args)
+
+@bp.route("/damage/<rid>/<decision>", methods=["POST"])
+def damage_decision(rid, decision):   # admin only (enforced by guard)
+    if decision not in ("approve", "reject"):
+        abort(404)
+    error = store.decide_damage(rid, decision == "approve", me())
+    flash(error or "Damage report %s." % ("approved" if decision == "approve" else "rejected"), "err" if error else "ok")
+    return redirect(url_for("ui.damage"))
 
 @bp.route("/adjustments")
 def adjustments():
