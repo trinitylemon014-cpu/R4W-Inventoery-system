@@ -6,6 +6,11 @@
 <td data-label="Actions"><form method="post" action="{{ url_for('ui.user_action', uid=u.id, action='approve') }}" style="display:inline">{{ csrf() }}<button class="btn btn-green btn-sm"><i class="bi bi-check-lg"></i> Approve</button></form>
 <form method="post" action="{{ url_for('ui.user_action', uid=u.id, action='reject') }}" style="display:inline" data-confirm="Reject {{ u.name }}?">{{ csrf() }}<button class="btn btn-out btn-sm"><i class="bi bi-x-lg"></i> Reject</button></form></td></tr>
 {% else %}{{ m.empty('person-check','No sign-ups waiting','New account requests appear here for you to approve.') }}{% endfor %}</tbody></table></div></div></section>
+{% if resets %}<section class="card" style="margin-bottom:1rem"><div class="card-h"><i class="bi bi-key"></i> Password reset requests</div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>On account</th><th>Typed in form</th><th>Phone</th><th>Requested</th><th>Actions</th></tr></thead><tbody>
+{% for u in resets %}<tr><td data-label="Account">{{ u.name }}, {{ u.sector }}</td><td data-label="Form">{{ u.reset_request.name }}, {{ u.reset_request.sector }}</td><td data-label="Phone">{{ u.phone }}</td><td data-label="Requested">{{ u.reset_request.at }}</td>
+<td data-label="Actions">{% for a in ('approve','reject') %}<form method="post" action="{{ url_for('ui.reset_decision', uid=u.id, decision=a) }}" style="display:inline">{{ csrf() }}<button class="btn btn-sm {{ 'btn-green' if a=='approve' else 'btn-out' }}">{{ a|title }}</button></form> {% endfor %}</td></tr>{% endfor %}
+</tbody></table></div></div></section>{% endif %}
 <section class="card"><div class="card-h"><i class="bi bi-people"></i> All users</div><div class="card-b">
 <div class="table-wrap"><table class="stack"><thead><tr><th>Name</th><th>Phone / email</th><th>Sector</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
 {% for r in rows %}<tr><td data-label="Name">{{ r.name }}</td><td data-label="Contact">{{ r.contact }}</td><td data-label="Sector">{{ r.sector }}</td><td data-label="Role">{{ r.role }}</td><td data-label="Status">{{ m.badge(r.status) }}</td>
