@@ -1,6 +1,14 @@
 {% extends "base.html" %}{% block title %}Damage{% endblock %}{% block heading %}Damaged Items{% endblock %}
-{% block body %}<section class="card"><div class="card-h"><i class="bi bi-exclamation-triangle"></i> Damaged Items<span style="flex:1"></span><a href="#" class="btn btn-primary btn-sm">Report damage</a></div><div class="card-b">
+{% block body %}{% if show %}<section class="card" style="max-width:520px;margin-bottom:1rem"><div class="card-h">Report damage</div><div class="card-b">
+{% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+{% if options %}<form method="post" action="{{ url_for('ui.damage') }}">{{ csrf() }}
+<div class="field"><label for="item">Item</label><select id="item" name="item" required><option value="">Select item</option>{% for v,label in options %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></div>
+<div class="field"><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="1" required></div>
+<div class="field"><label for="reason">What happened?</label><input id="reason" name="reason" required maxlength="200"></div>
+<button class="btn btn-primary">Send report</button> <a class="btn btn-out" href="{{ url_for('ui.damage') }}">Cancel</a></form>
+{% else %}<p>There is nothing to choose yet.</p>{% endif %}</div></section>{% endif %}
+<section class="card"><div class="card-h"><i class="bi bi-exclamation-triangle"></i> Damaged Items<span style="flex:1"></span><a href="{{ url_for('ui.damage', new=1) }}" class="btn btn-primary btn-sm">Report damage</a></div><div class="card-b">
 <div class="table-wrap"><table class="stack"><thead><tr><th>Item</th><th>Quantity</th><th>Reason</th><th>Date</th><th>Status</th>{% if role!='worker' %}<th>Actions</th>{% endif %}</tr></thead><tbody>
-{% for i,q,r,dt,s in rows %}<tr><td data-label="Item">{{i}}</td><td data-label="Quantity">{{q}}</td><td data-label="Reason">{{r}}</td><td data-label="Date">{{dt}}</td><td data-label="Status">{{ m.badge(s) }}</td>
-{% if role!='worker' %}<td data-label="Actions"><button class="ibtn edit" aria-label="Review"><i class="bi bi-pencil-square"></i></button><button class="ibtn edit" aria-label="Confirm"><i class="bi bi-check2-square"></i></button></td>{% endif %}</tr>
+{% for x in rows %}<tr><td data-label="Item">{{ x.name }}{% if role!='worker' %} ({{ x.who }}){% endif %}</td><td data-label="Quantity">{{ x.qty }}</td><td data-label="Reason">{{ x.reason }}</td><td data-label="Date">{{ x.time }}</td><td data-label="Status">{{ m.badge(x.status) }}</td>
+{% if role!='worker' %}<td data-label="Actions">{% if x.status=='Pending' %}{% for a in ('approve','reject') %}<form method="post" action="{{ url_for('ui.damage_decision', rid=x.id, decision=a) }}" style="display:inline">{{ csrf() }}<button class="btn btn-sm {{ 'btn-green' if a=='approve' else 'btn-out' }}">{{ a|title }}</button></form> {% endfor %}{% endif %}</td>{% endif %}</tr>
 {% else %}{{ m.empty('shield-check','No damage reports','Damaged items reported by workers will be listed here.',6) }}{% endfor %}</tbody></table></div></div></section>{% endblock %}
