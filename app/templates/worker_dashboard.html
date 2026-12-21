@@ -2,9 +2,9 @@
 {% block body %}
 <div class="card" style="margin-bottom:1rem"><div class="card-b"><h2>Welcome!</h2><p style="color:var(--mute);margin:.3rem 0 0">Here’s your inventory summary</p></div></div>
 <div class="grid g4">
-{{ m.stat('box-seam','blue',s.available,'Available items') }}{{ m.stat('clipboard-check','blue',s.requests,'My requests') }}
-{{ m.stat('check2-square','green',s.issued,'Issued items') }}{{ m.stat('arrow-return-left','amber',s.returns,'Returns') }}</div>
+{{ m.stat('box-seam','blue',s.available,'Available items') }}{{ m.stat('clipboard-check','blue',s.requests,'Times taken') }}
+{{ m.stat('check2-square','green',s.issued,'Units taken') }}{{ m.stat('arrow-return-left','amber',s.returns,'Returns') }}</div>
 <section class="card" style="margin-top:1rem"><div class="card-b"><h3 style="margin-bottom:.6rem">Recent Activity</h3>
 {% if activity %}<ul class="list">{% for a,t in activity %}<li><span><i class="bi bi-check-circle" style="color:var(--blue)"></i> {{a}}</span><small>{{t}}</small></li>{% endfor %}</ul>
-{% else %}<div class="empty"><i class="bi bi-clock-history"></i><strong>No activity yet</strong><span>Request an item to get started.</span><a class="btn btn-primary" href="{{ url_for('ui.worker_requests') }}">New request</a></div>{% endif %}</div></section>
+{% else %}<div class="empty"><i class="bi bi-clock-history"></i><strong>No activity yet</strong><span>Record an item when you take it.</span><a class="btn btn-primary" href="{{ url_for('ui.worker_requests') }}">Take items</a></div>{% endif %}</div></section>
 {% endblock %}
