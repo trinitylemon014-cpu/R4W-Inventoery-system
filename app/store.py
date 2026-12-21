@@ -92,6 +92,16 @@ def set_status(uid, status, by):
     return None
 
 
+# --- password recovery ---
+def update_user(uid, **fields):
+    with _lock:
+        data = _load()
+        u = next((x for x in data["users"] if x["id"] == uid), None)
+        if u:
+            u.update(fields)
+            _save(data)
+        return u
+
 # ===================== inventory (TEMPORARY, replaced by Turso) =====================
 IMPORT_DIR = os.path.join(os.path.dirname(PATH), "imports")
 
