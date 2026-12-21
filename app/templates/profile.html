@@ -1,12 +1,8 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recovery code · Ride for a Woman</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head><body>
-<div class="auth">{% set tagline = "Inventory System" %}{% include "_welcome.html" %}
-<section class="auth-r"><div class="auth-box"><h2>Save your recovery code</h2><p class="sub">{{ note }}</p>
-<p style="font-size:1.6rem;font-weight:700;text-align:center;user-select:all">{{ code }}</p>
-<p>Write it down and keep it private. You need it if you forget your password. It is shown only once.</p>
-<a class="btn btn-primary btn-block" href="{{ url_for('ui.login') if not session.get('role') else url_for('ui.profile') }}">I have saved it</a></div></section></div>
-<script src="{{ url_for('static', filename='js/app.js') }}"></script></body></html>
+{% extends "base.html" %}{% block title %}Profile{% endblock %}{% block heading %}Profile{% endblock %}
+{% block body %}<section class="card" style="max-width:520px"><div class="card-h"><i class="bi bi-key"></i> Change password</div><div class="card-b"><form method="post">{{ csrf() }}
+<div class="field"><label for="cur">Current password</label><input id="cur" name="current" type="password" autocomplete="current-password" required></div>
+<div class="field"><label for="new">New password</label><input id="new" name="new" type="password" autocomplete="new-password" minlength="8" required></div>
+<button class="btn btn-primary">Update password</button></form></div></section>
+<section class="card" style="max-width:520px;margin-top:1rem"><div class="card-h"><i class="bi bi-shield-lock"></i> Recovery code</div><div class="card-b"><form method="post">{{ csrf() }}<input type="hidden" name="do" value="code">
+<div class="field"><label for="cur2">Current password</label><input id="cur2" name="current" type="password" required></div>
+<button class="btn btn-out">Get a new recovery code</button></form></div></section>{% endblock %}
