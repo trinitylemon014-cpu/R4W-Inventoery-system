@@ -13,7 +13,7 @@ ADMIN_NAV = [("dashboard", "Dashboard", "speedometer2"), ("inventory", "Inventor
              ("adjustments", "Adjustments", "sliders"), ("reports", "Reports", "bar-chart-line"),
              ("users", "Users", "people"), ("audit", "Audit Logs", "journal-text"),
              ("settings", "Settings", "gear"), ("chat", "Chat", "chat-dots")]
-WORKER_NAV = [("worker_dashboard", "Dashboard", "speedometer2"), ("worker_requests", "My Requests", "clipboard-check"),
+WORKER_NAV = [("worker_dashboard", "Dashboard", "speedometer2"), ("worker_requests", "Take Items", "clipboard-check"),
               ("inventory", "Browse Items", "box-seam"), ("returns", "Return Items", "arrow-return-left"),
               ("damage", "Report Damage", "exclamation-triangle"), ("profile", "Profile", "person"), ("chat", "Chat", "chat-dots")]
 SECTORS = ["Tailoring & fashion", "Agriculture", "Health & wellness", "Education & training",
@@ -273,7 +273,13 @@ def dashboard():
 
 @bp.route("/worker")
 def worker_dashboard():
-    return page("worker_dashboard.html", s=d.worker_stats(), activity=d.activity())
+    st, activity = d.worker_stats(), d.activity()
+    if not d.PREVIEW:
+        takes = store.takes_by(session.get("uid"))
+        st = {"available": sum(i["qty"] for i in store.list_items() if i["active"]),
+              "requests": len(takes), "issued": sum(t["qty"] for t in takes), "returns": 0}
+        activity = [("Took %d of %s" % (t["qty"], t["name"]), t["time"]) for t in takes[:5]]
+    return page("worker_dashboard.html", s=st, activity=activity)
 
 PER_PAGE = 10
 
@@ -510,12 +516,27 @@ def settings():
 
 @bp.route("/my-requests", methods=["GET", "POST"])
 def worker_requests():
-    error = ok = None
+    """Workers record what they take. No approval needed."""
+    u = store.get_user(session.get("uid"))
+    if not u or u["status"] != "active":
+        abort(403)
+    error, f = None, request.form
     if request.method == "POST":
         dest, error = check_destination()
+        purpose = f.get("purpose", "").strip()[:200]
+        try:
+            qty = int(f.get("qty", ""))
+        except ValueError:
+            qty = 0
+        if not error and not purpose:
+            error = "Enter the purpose."
         if not error:
-            ok = "Destination recorded. Saving to the database is connected in the next phase."
-    return page("worker_requests.html", rows=d.requests(), items=catalog(), error=error, ok=ok, form=request.form)
+            error = store.take_item(f.get("item", ""), qty, u["id"], u["name"], dest, purpose)
+        if not error:
+            flash("Recorded. You can take the item now.", "ok")
+            return redirect(url_for("ui.worker_requests"))
+    items = [i for i in store.list_items() if i["active"] and i["qty"] > 0]
+    return page("worker_requests.html", rows=store.takes_by(u["id"]), items=items, error=error, form=f)
 
 @bp.route("/profile", methods=["GET", "POST"])
 def profile():
