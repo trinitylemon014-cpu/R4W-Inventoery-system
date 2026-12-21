@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reset password · Ride for a Woman</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head><body>
+<div class="auth">{% set tagline = "Inventory System" %}{% include "_welcome.html" %}
+<section class="auth-r"><form class="auth-box" method="post">{{ csrf() }}<h2>{{ "Ask for help" if ask else "Reset password" }}</h2>
+{% for c,msg in get_flashed_messages(with_categories=true) %}<div class="{{ c }}" role="status">{{ msg }}</div>{% endfor %}
+{% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+{% if ask %}<p class="sub">The administrator will check your details and call you.</p>
+<div class="field"><label for="name">Full name</label><input id="name" name="name" required value="{{ form.get('name', '') }}"></div>
+<div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" required inputmode="tel" value="{{ form.get('phone', '') }}"></div>
+<div class="field"><label for="sector">Sector of work</label><input id="sector" name="sector" required value="{{ form.get('sector', '') }}"></div>
+<button class="btn btn-primary btn-block">Send request</button>
+<p style="text-align:center"><a href="{{ url_for('ui.forgot') }}">I have a code</a></p>
+{% else %}<p class="sub">Use your recovery code, or the code the administrator gave you.</p>
+<div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" required inputmode="tel" value="{{ form.get('phone', '') }}"></div>
+<div class="field"><label for="code">Code</label><input id="code" name="code" required autocomplete="off" placeholder="XXXX-XXXX-XXXX"></div>
+<div class="field"><label for="password">New password</label><input id="password" name="password" required type="password" minlength="8" autocomplete="new-password"></div>
+<div class="field"><label for="confirm">Confirm new password</label><input id="confirm" name="confirm" required type="password" minlength="8" autocomplete="new-password"></div>
+<button class="btn btn-primary btn-block">Change password</button>
+<p style="text-align:center"><a href="{{ url_for('ui.forgot_request') }}">I don’t have a code</a></p>
+{% endif %}<p style="text-align:center"><a href="{{ url_for('ui.login') }}">Back to sign in</a></p></form></section></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script></body></html>
