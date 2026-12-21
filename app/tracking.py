@@ -4,7 +4,7 @@ the item's current stock. In real mode, replace `movements()` with a Turso query
 inventory_transactions; `summarize()` stays the same."""
 import random
 from datetime import date, timedelta
-from . import preview_data as d
+from . import preview_data as d, store
 
 PERIODS = [(30, "Last 30 days"), (90, "Last 90 days"), (180, "Last 6 months"), (365, "Last 12 months"), (0, "All time")]
 DESTS = ["Kampala training centre", "Mukono outreach site", "Buhoma workshop", "Kanungu field office", "Kabale women's group"]
@@ -13,6 +13,10 @@ MIN_LEVEL = {"RF001": 3, "RF002": 15, "RF003": 50, "RF004": 10, "RF005": 5}
 IN, OUT = ("Received", "Returned"), ("Issued", "Damaged")
 
 def item(code):
+    r = store.get_item(code)
+    if r:
+        return {"code": r["code"], "name": r["name"], "category": r["category"], "available": r["qty"],
+                "status": store.status_of(r), "min_level": r["min_level"], "location": r["location"] or "-", "real": True}
     for c, name, cat, qty, status in d.items():
         if c == code:
             return {"code": c, "name": name, "category": cat, "available": qty, "status": status,
@@ -20,7 +24,14 @@ def item(code):
     return None
 
 def movements(it):
-    """Oldest-first list of events plus the opening balance (preview data only)."""
+    """Oldest-first list of events plus the opening balance."""
+    if it.get("real"):
+        evs = [{"date": date.fromisoformat(t["date"]), "type": t["type"], "qty": t["qty"], "balance": t["balance"],
+                "who": t["who"], "place": t["place"]} for t in store.txns_for(it["code"])]
+        if not evs:
+            return [], it["available"]
+        f = evs[0]
+        return evs, (f["balance"] - f["qty"] if f["type"] in IN else f["balance"] + f["qty"])
     rng, today = random.Random(it["code"]), date.today()
     after, day, evs = it["available"], 0, []
     scale = max(3, it["available"] // 4)
