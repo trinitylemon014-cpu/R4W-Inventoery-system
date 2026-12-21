@@ -37,6 +37,31 @@
   function el(tag, cls, text) {
     var e = document.createElement(tag); e.className = cls; e.textContent = text; return e;
   }
+  var menu = document.getElementById('msgMenu'), picked = null;
+  function markDeleted(b) {
+    b.classList.add('gone'); b.querySelector('span').textContent = 'This message was deleted';
+  }
+  if (box) {
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('.msg');
+      if (!b) return;
+      picked = b; menu.hidden = false;
+      menu.querySelector('[data-scope=everyone]').hidden = !b.classList.contains('mine') || b.classList.contains('gone');
+    });
+    box.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.target.click(); });
+    menu.addEventListener('click', function (e) {
+      var scope = e.target.dataset.scope;
+      if (!scope) return;
+      menu.hidden = true;
+      if (scope === 'cancel') return;
+      var target = picked, data = new FormData(document.getElementById('chatForm'));
+      data.delete('text'); data.append('id', target.dataset.id); data.append('scope', scope);
+      fetch('/chat/delete', {method: 'POST', body: data}).then(function (r) {
+        if (!r.ok) throw 0;
+        if (scope === 'me') target.remove(); else markDeleted(target);
+      }).catch(function () { alert('Could not delete. Check your connection and try again.'); });
+    });
+  }
   function poll() {
     if (busy) return;
     busy = true;
@@ -46,11 +71,20 @@
       .then(function (d) {
         d.messages.forEach(function (m) {
           var b = el('div', 'msg' + (m.mine ? ' mine' : ''), '');
+          b.dataset.id = m.id; b.tabIndex = 0;
           if (peer === 'all' && !m.mine) b.appendChild(el('strong', '', m.name));
           b.appendChild(el('span', '', m.text));
           b.appendChild(el('small', '', m.time));
+          if (m.deleted) markDeleted(b);
           box.appendChild(b); after = m.id; box.scrollTop = box.scrollHeight;
         });
+        if (box) {
+          d.deleted.concat(d.hidden).forEach(function (id) {
+            var b = box.querySelector('[data-id="' + id + '"]');
+            if (!b) return;
+            if (d.hidden.indexOf(id) > -1) b.remove(); else markDeleted(b);
+          });
+        }
         var total = 0;
         for (var p in d.unread) total += d.unread[p];
         bell.querySelector('.dot').hidden = !total;
