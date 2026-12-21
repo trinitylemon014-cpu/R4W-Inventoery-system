@@ -1,0 +1,31 @@
+{% extends "base.html" %}{% block title %}Import Items{% endblock %}{% block heading %}Import Inventory{% endblock %}
+{% block body %}
+<ol class="steps"><li class="{{ 'done' if pv else 'now' }}"><b>1</b> Upload file</li><li class="{{ 'now' if pv }}"><b>2</b> Check the preview</li><li><b>3</b> Confirm import</li></ol>
+{% if error %}<div class="err" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endif %}
+{% if not pv %}
+<div class="grid g-main"><section class="card"><div class="card-h"><i class="bi bi-upload"></i> Upload a file</div><div class="card-b">
+<form method="post" enctype="multipart/form-data">{{ csrf() }}
+<label class="dz" for="file"><i class="bi bi-file-earmark-arrow-up"></i><strong id="dzName">Tap to choose a file</strong><span>CSV, Excel (.xlsx) or PDF · up to 5 MB · up to 2,000 rows</span></label>
+<input id="file" name="file" type="file" accept=".csv,.xlsx,.pdf" required class="sr">
+<button class="btn btn-primary btn-block" style="margin-top:1rem"><i class="bi bi-eye"></i> Upload and preview</button></form>
+<p class="hint" style="margin-top:.8rem">Nothing is saved yet. You will see every row, and any problems, before you confirm.</p></div></section>
+<section class="card"><div class="card-h"><i class="bi bi-lightbulb"></i> How to prepare your file</div><div class="card-b guide">
+<p><strong>Required columns:</strong> Item Name, Quantity.</p>
+<p><strong>Optional:</strong> Item Code, Category, Unit, Minimum Level, Location, Supplier, Purchase Price, Condition, Description.</p>
+<ul><li>Leave Item Code blank and we number items for you.</li><li>New categories in your file are created automatically.</li><li>Quantities must be whole numbers.</li><li><strong>PDF:</strong> works when the text can be selected. Scanned pages cannot be read.</li></ul>
+<a class="btn btn-out btn-block" href="{{ url_for('ui.import_template') }}"><i class="bi bi-download"></i> Download template (CSV)</a></div></section></div>
+{% else %}
+<div class="grid g4" style="margin-bottom:1rem">
+{{ m.stat('file-earmark-text','blue',pv.total,'Rows read') }}{{ m.stat('check2-circle','green',pv.ready,'Ready to import') }}
+{{ m.stat('exclamation-triangle','red',pv.problems,'Need attention') }}{{ m.stat('tags','purple',pv.new_categories|length,'New categories') }}</div>
+{% if note %}<div class="notice"><i class="bi bi-file-earmark-pdf"></i> {{ note }}</div>{% endif %}
+{% if pv.new_categories %}<div class="notice"><i class="bi bi-tags"></i> These categories will be created: <strong>{{ pv.new_categories|join(', ') }}</strong></div>{% endif %}
+<section class="card"><div class="card-h"><i class="bi bi-table"></i> {{ filename }}</div><div class="card-b">
+<div class="table-wrap"><table class="stack"><thead><tr><th>Row</th><th>Code</th><th>Item</th><th>Category</th><th>Unit</th><th>Qty</th><th>Min</th><th>Result</th></tr></thead><tbody>
+{% for r in pv.rows[:200] %}<tr class="{{ 'row-bad' if r.status=='error' }}"><td data-label="Row">{{ r.row }}</td><td data-label="Code">{{ r.d.code or 'auto' }}</td><td data-label="Item">{{ r.d.name }}</td><td data-label="Category">{{ r.d.category }}</td><td data-label="Unit">{{ r.d.unit }}</td><td data-label="Qty">{{ r.d.qty }}</td><td data-label="Min">{{ r.d.min_level }}</td>
+<td data-label="Result">{% if r.status=='ok' %}<span class="badge b-green">Ready</span>{% else %}<span class="badge b-red">Skipped</span><div class="field-err">{{ r.errors|join(' ') }}</div>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% if pv.rows|length>200 %}<p class="hint">Showing the first 200 of {{ pv.rows|length }} rows. All ready rows will be imported.</p>{% endif %}
+<div class="actions"><a class="btn btn-out" href="{{ url_for('ui.import_items') }}">Cancel and upload another</a>
+{% if pv.ready %}<form method="post" action="{{ url_for('ui.import_confirm') }}" data-confirm="Import {{ pv.ready }} item(s) now?" style="display:inline">{{ csrf() }}<input type="hidden" name="token" value="{{ token }}"><button class="btn btn-green"><i class="bi bi-check-lg"></i> Import {{ pv.ready }} item{{ '' if pv.ready==1 else 's' }}{% if pv.problems %} (skip {{ pv.problems }}){% endif %}</button></form>{% else %}<span class="badge b-red">Nothing to import. Fix the file and upload it again.</span>{% endif %}</div>
+</div></section>{% endif %}{% endblock %}
+{% block scripts %}<script>var f=document.getElementById('file');if(f)f.addEventListener('change',function(){document.getElementById('dzName').textContent=f.files[0]?f.files[0].name:'Tap to choose a file';});</script>{% endblock %}
