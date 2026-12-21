@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block title %}{{ 'Edit' if item else 'Add' }} Item{% endblock %}{% block heading %}{{ 'Edit Item' if item else 'Add Inventory Item' }}{% endblock %}
+{% macro fe(k) %}{% if errors.get(k) %}<div class="field-err" role="alert">{{ errors[k] }}</div>{% endif %}{% endmacro %}
+{% block body %}
+<form method="post" novalidate>{{ csrf() }}
+<section class="card" style="margin-bottom:1rem"><div class="card-h"><i class="bi bi-info-circle"></i> Basic details</div><div class="card-b"><div class="form-grid">
+<div class="field full"><label for="name">Item name <span class="req">*</span></label><input id="name" name="name" required maxlength="120" placeholder="e.g. Fabric Roll" value="{{ v.get('name','') }}" autofocus>{{ fe('name') }}</div>
+<div class="field"><label for="code">Item code</label>{% if item %}<div class="static">{{ item.code }}</div>{% else %}<input id="code" name="code" maxlength="30" placeholder="Leave blank to use {{ next_code }}" value="{{ v.get('code','') }}"><div class="hint">Unique. Leave blank and we will number it for you.</div>{% endif %}{{ fe('code') }}</div>
+<div class="field"><label for="category">Category <span class="req">*</span></label><select id="category" name="category" required><option value="">Choose a category</option>
+{% for c in cats %}<option {{ 'selected' if v.get('category')==c }}>{{ c }}</option>{% endfor %}<option value="__new__" {{ 'selected' if v.get('category')=='__new__' }}>＋ Create a new category…</option></select>{{ fe('category') }}
+<div id="newCat" style="margin-top:.5rem" {% if v.get('category')!='__new__' %}hidden{% endif %}><input name="new_category" id="new_category" maxlength="40" placeholder="New category name, e.g. Packaging" value="{{ v.get('new_category','') }}">{{ fe('new_category') }}</div></div>
+<div class="field full"><label for="description">Description</label><textarea id="description" name="description" maxlength="500" placeholder="Size, colour, model or any useful detail">{{ v.get('description','') }}</textarea>{{ fe('description') }}</div></div></div></section>
+
+<section class="card" style="margin-bottom:1rem"><div class="card-h"><i class="bi bi-boxes"></i> Stock</div><div class="card-b"><div class="form-grid">
+<div class="field"><label for="qty">{{ 'Current stock' if item else 'Opening stock' }} {% if not item %}<span class="req">*</span>{% endif %}</label>
+{% if item %}<div class="static">{{ item.qty }} {{ item.unit }}</div><div class="hint">Stock changes through Receiving, Issuing, Returns or Adjustments, so every change is recorded.</div>
+{% else %}<input id="qty" name="qty" type="number" min="0" step="1" inputmode="numeric" required placeholder="0" value="{{ v.get('qty','') }}">{% endif %}{{ fe('qty') }}</div>
+<div class="field"><label for="unit">Unit of measurement</label><select id="unit" name="unit">{% for u in units %}<option {{ 'selected' if v.get('unit')==u }}>{{ u }}</option>{% endfor %}</select>{{ fe('unit') }}</div>
+<div class="field"><label for="min_level">Minimum stock level</label><input id="min_level" name="min_level" type="number" min="0" step="1" inputmode="numeric" placeholder="0" value="{{ v.get('min_level','') }}"><div class="hint">You get a low-stock alert at or below this number.</div>{{ fe('min_level') }}</div>
+<div class="field"><label for="condition">Condition</label><select id="condition" name="condition">{% for c in conditions %}<option {{ 'selected' if v.get('condition')==c }}>{{ c }}</option>{% endfor %}</select>{{ fe('condition') }}</div></div></div></section>
+
+<section class="card"><div class="card-h"><i class="bi bi-geo-alt"></i> Storage &amp; supplier <span class="mute-h">(optional)</span></div><div class="card-b"><div class="form-grid">
+<div class="field"><label for="location">Storage location</label><input id="location" name="location" maxlength="80" placeholder="e.g. Main store, Shelf B" value="{{ v.get('location','') }}">{{ fe('location') }}</div>
+<div class="field"><label for="supplier">Supplier</label><input id="supplier" name="supplier" maxlength="80" value="{{ v.get('supplier','') }}">{{ fe('supplier') }}</div>
+<div class="field"><label for="price">Purchase price (per unit)</label><input id="price" name="price" inputmode="decimal" placeholder="0" value="{{ v.get('price','') }}">{{ fe('price') }}</div></div>
+<div class="actions"><a class="btn btn-out" href="{{ url_for('ui.inventory') }}">Cancel</a>
+{% if not item %}<button class="btn btn-out" name="again" value="1">Save &amp; add another</button>{% endif %}<button class="btn btn-primary"><i class="bi bi-check-lg"></i> {{ 'Save changes' if item else 'Save item' }}</button></div></div></section>
+</form>{% endblock %}
+{% block scripts %}<script>var c=document.getElementById('category'),b=document.getElementById('newCat');c.addEventListener('change',function(){b.hidden=c.value!=='__new__';if(!b.hidden)document.getElementById('new_category').focus();});</script>{% endblock %}
