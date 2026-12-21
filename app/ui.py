@@ -3,7 +3,7 @@ from flask import (Blueprint, render_template, redirect, url_for, request, sessi
                    flash, abort, Response)
 from markupsafe import Markup
 from werkzeug.security import generate_password_hash, check_password_hash
-from . import preview_data as d, store, tracking, inventory as inv
+from . import preview_data as d, store, tracking, push, inventory as inv
 
 bp = Blueprint("ui", __name__)
 
@@ -12,15 +12,15 @@ ADMIN_NAV = [("dashboard", "Dashboard", "speedometer2"), ("inventory", "Inventor
              ("returns", "Returns", "arrow-return-left"), ("damage", "Damage Reports", "exclamation-triangle"),
              ("adjustments", "Adjustments", "sliders"), ("reports", "Reports", "bar-chart-line"),
              ("users", "Users", "people"), ("audit", "Audit Logs", "journal-text"),
-             ("settings", "Settings", "gear")]
+             ("settings", "Settings", "gear"), ("chat", "Chat", "chat-dots")]
 WORKER_NAV = [("worker_dashboard", "Dashboard", "speedometer2"), ("worker_requests", "My Requests", "clipboard-check"),
               ("inventory", "Browse Items", "box-seam"), ("returns", "Return Items", "arrow-return-left"),
-              ("damage", "Report Damage", "exclamation-triangle"), ("profile", "Profile", "person")]
+              ("damage", "Report Damage", "exclamation-triangle"), ("profile", "Profile", "person"), ("chat", "Chat", "chat-dots")]
 SECTORS = ["Tailoring & fashion", "Agriculture", "Health & wellness", "Education & training",
            "Trade & retail", "Food & hospitality", "Transport & logistics", "Crafts & art", "Other"]
 
-OPEN = {"login", "signup", "home", "switch", "logout", "forgot", "forgot_request"}
-WORKER_OK = {"worker_dashboard", "worker_requests", "inventory", "returns", "damage", "profile"}
+OPEN = {"login", "signup", "home", "switch", "logout", "forgot", "forgot_request", "chat_sw"}
+WORKER_OK = {"worker_dashboard", "worker_requests", "inventory", "returns", "damage", "profile", "chat", "chat_send", "chat_poll", "chat_subscribe"}
 
 # ---- security: CSRF + login/role guard -------------------------------------
 def _csrf():
@@ -220,6 +220,7 @@ def reset_decision(uid, decision):   # admin only (enforced by guard)
 
 @bp.route("/logout")
 def logout():
+    push.unsubscribe(session.get("push"))   # stop pop-ups on a signed-out device
     session.clear()
     return redirect(url_for("ui.login"))
 
@@ -533,3 +534,5 @@ def profile():
             flash("Your password was updated.", "ok")
         return redirect(url_for("ui.profile"))
     return page("profile.html")
+
+from . import chat  # noqa: E402,F401  (registers the chat routes)
