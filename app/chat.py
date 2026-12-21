@@ -62,7 +62,8 @@ def chat_poll():
     conv = conv_key(me, peer) if peer else None
     with store._lock:
         data = store._load()
-        msgs = data.get("messages", [])
+        msgs = [m for m in data.get("messages", []) if me["id"] not in m.get("hidden", [])]
+        hidden = [m["id"] for m in data.get("messages", []) if m["conv"] == conv and me["id"] in m.get("hidden", [])]
         read = data.setdefault("read", {}).setdefault(me["id"], {})
         shown = [m for m in msgs if m["conv"] == conv]
         if shown and request.args.get("seen") == "1" and read.get(conv, 0) < shown[-1]["id"]:
@@ -71,12 +72,33 @@ def chat_poll():
     unread, incoming = {}, []
     for m in msgs:
         p = peer_of(me, m["conv"])
-        if p and m["from"] != me["id"] and m["id"] > read.get(m["conv"], 0):
+        if p and not m.get("deleted") and m["from"] != me["id"] and m["id"] > read.get(m["conv"], 0):
             unread[p] = unread.get(p, 0) + 1
             incoming.append({"id": m["id"], "peer": p, "name": m["name"], "text": m["text"]})
-    new = [{"id": m["id"], "mine": m["from"] == me["id"], "name": m["name"], "text": m["text"], "time": m["time"]}
+    new = [{"id": m["id"], "mine": m["from"] == me["id"], "name": m["name"], "text": m["text"], "time": m["time"],
+            "deleted": m.get("deleted", False)}
            for m in shown if m["id"] > after]
-    return jsonify(messages=new[-200:], unread=unread, incoming=incoming[-5:])
+    return jsonify(messages=new[-200:], unread=unread, incoming=incoming[-5:], hidden=hidden,
+                   deleted=[m["id"] for m in shown if m.get("deleted")])
+
+@bp.route("/chat/delete", methods=["POST"])
+def chat_delete():
+    me = current()
+    conv = conv_key(me, request.form.get("with", ""))
+    mid, scope = request.form.get("id", type=int), request.form.get("scope")
+    with store._lock:
+        data = store._load()
+        m = next((x for x in data.get("messages", []) if x["id"] == mid and x["conv"] == conv), None)
+        if not m or scope not in ("me", "everyone"):
+            abort(404)
+        if scope == "everyone":
+            if m["from"] != me["id"]:       # only the sender can remove it for others
+                abort(403)
+            m["deleted"], m["text"] = True, ""      # the words are erased from storage
+        elif me["id"] not in m.setdefault("hidden", []):
+            m["hidden"].append(me["id"])
+        store._save(data)
+    return jsonify(ok=True)
 
 @bp.app_context_processor
 def push_context():
