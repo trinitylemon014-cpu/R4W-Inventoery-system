@@ -36,6 +36,13 @@ def guard():
     ep = (request.endpoint or "").split(".")[-1]
     if ep in OPEN:
         return None
+    if session.get("uid"):   # the account may have been erased or suspended since sign-in
+        u = store.get_user(session["uid"])
+        if not u or u["status"] != "active":
+            session.clear()
+            flash("Please sign in again.", "err")
+            return redirect(url_for("ui.login"))
+        session["role"], session["name"] = u["role"], u["name"]
     role = session.get("role")
     if not role:
         return redirect(url_for("ui.login"))
