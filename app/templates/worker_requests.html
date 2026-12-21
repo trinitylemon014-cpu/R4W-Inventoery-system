@@ -1,12 +1,11 @@
-{% extends "base.html" %}{% block title %}My Requests{% endblock %}{% block heading %}My Requests{% endblock %}
-{% block body %}<div class="grid g-main"><section class="card"><div class="card-h"><i class="bi bi-clipboard-check"></i> Request history</div><div class="card-b"><div class="table-wrap"><table class="stack"><thead><tr><th>ID</th><th>Item</th><th>Qty</th><th>Purpose</th><th>Destination</th><th>Status</th></tr></thead><tbody>
-{% for id,i,q,p,dest,s in rows %}<tr><td data-label="ID">{{id}}</td><td data-label="Item">{{i}}</td><td data-label="Qty">{{q}}</td><td data-label="Purpose">{{p}}</td><td data-label="Destination">{{dest}}</td><td data-label="Status">{{ m.badge(s) }}</td></tr>
-{% else %}{{ m.empty('clipboard','No requests yet','Use the form to request an item.',6) }}{% endfor %}</tbody></table></div></div></section>
-<section class="card"><div class="card-h"><i class="bi bi-plus-circle"></i> New request</div><div class="card-b"><form method="post" novalidate>{{ csrf() }}
-{% if error %}<div class="err" role="alert"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endif %}
-{% if ok %}<div class="ok" role="status"><i class="bi bi-check-circle"></i> {{ ok }}</div>{% endif %}
-<div class="field"><label for="item">Item <span class="req">*</span></label>{{ m.item_select(items) }}</div>
-<div class="field"><label for="qty">Quantity <span class="req">*</span></label><input id="qty" name="qty" type="number" min="1" required value="{{ form.get('qty','') }}"></div>
-<div class="field"><label for="destination">Destination <span class="req">*</span></label><input id="destination" name="destination" placeholder="Where is the item going?" required minlength="2" maxlength="200" value="{{ form.get('destination','') }}"></div>
-<div class="field"><label for="pp">Purpose <span class="req">*</span></label><input id="pp" name="purpose" required value="{{ form.get('purpose','') }}"></div>
-<button class="btn btn-primary btn-block">Submit request</button></form></div></section></div>{% endblock %}
+{% extends "base.html" %}{% block title %}Take Items{% endblock %}{% block heading %}Take Items{% endblock %}
+{% block body %}<div class="grid g-main"><section class="card"><div class="card-h"><i class="bi bi-clock-history"></i> What you have taken</div><div class="card-b"><div class="table-wrap"><table class="stack"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Purpose</th><th>Destination</th></tr></thead><tbody>
+{% for t in rows %}<tr><td data-label="Date">{{ t.time }}</td><td data-label="Item">{{ t.name }}</td><td data-label="Qty">{{ t.qty }}</td><td data-label="Purpose">{{ t.purpose }}</td><td data-label="Destination">{{ t.place }}</td></tr>
+{% else %}{{ m.empty('clipboard','Nothing recorded yet','Use the form before you take an item.',5) }}{% endfor %}</tbody></table></div></div></section>
+<section class="card"><div class="card-h"><i class="bi bi-box-arrow-up"></i> Record and take</div><div class="card-b"><form method="post">{{ csrf() }}
+{% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
+<div class="field"><label for="item">Item</label><select id="item" name="item" required><option value="">Select item</option>{% for i in items %}<option value="{{ i.code }}" {{ 'selected' if form.get('item')==i.code }}>{{ i.name }} ({{ i.qty }} {{ i.unit }} left)</option>{% endfor %}</select></div>
+<div class="field"><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="1" step="1" required value="{{ form.get('qty','') }}"></div>
+<div class="field"><label for="destination">Destination</label><input id="destination" name="destination" required minlength="2" maxlength="200" value="{{ form.get('destination','') }}"></div>
+<div class="field"><label for="purpose">Purpose</label><input id="purpose" name="purpose" required maxlength="200" value="{{ form.get('purpose','') }}"></div>
+<button class="btn btn-primary btn-block">Record and take</button></form></div></section></div>{% endblock %}
