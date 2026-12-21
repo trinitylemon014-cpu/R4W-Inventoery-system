@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Categories{% endblock %}{% block heading %}Categories{% endblock %}
+{% block body %}
+<div class="grid g-main">
+<section class="card"><div class="card-h"><i class="bi bi-tags"></i> All categories</div><div class="card-b"><div class="table-wrap"><table class="stack"><thead><tr><th>Category</th><th>Items</th><th>Actions</th></tr></thead><tbody>
+{% for c in cats %}<tr><td data-label="Category"><strong>{{ c.name }}</strong></td><td data-label="Items">{{ c.count }}</td><td data-label="Actions">
+<a class="btn btn-out btn-sm" href="{{ url_for('ui.inventory', category=c.name) }}">View items</a>
+{% if c.count==0 %}<form method="post" action="{{ url_for('ui.category_delete', cid=c.id) }}" style="display:inline" data-confirm="Delete the category {{ c.name }}?">{{ csrf() }}<button class="ibtn del" aria-label="Delete {{ c.name }}"><i class="bi bi-trash"></i></button></form>{% endif %}</td></tr>
+{% else %}{{ m.empty('tags','No categories yet','Create your first category on the right.',3) }}{% endfor %}</tbody></table></div></div></section>
+<section class="card"><div class="card-h"><i class="bi bi-plus-circle"></i> New category</div><div class="card-b"><form method="post" novalidate>{{ csrf() }}
+<div class="field"><label for="name">Category name <span class="req">*</span></label><input id="name" name="name" maxlength="40" required placeholder="e.g. Packaging" value="{{ name }}">{% if error %}<div class="field-err" role="alert">{{ error }}</div>{% endif %}</div>
+<button class="btn btn-green btn-block"><i class="bi bi-plus-lg"></i> Create category</button>
+<p class="hint" style="margin-top:.8rem">A category can only be deleted when no items use it, so history is never lost. You can also create one while adding an item.</p></form></div></section></div>
+<p style="margin-top:1rem"><a href="{{ url_for('ui.inventory') }}"><i class="bi bi-arrow-left"></i> Back to inventory</a></p>{% endblock %}
