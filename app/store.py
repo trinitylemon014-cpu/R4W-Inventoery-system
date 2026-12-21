@@ -249,6 +249,27 @@ def set_item_active(code, active, by):
         _save(data)
         return it
 
+def take_item(code, qty, uid, who, dest, purpose):
+    """Record a worker's take and reduce stock in one step, so stock can't go below zero."""
+    with _lock:
+        data = _load()
+        it = next((i for i in data["items"] if i["code"] == code and i.get("active", True)), None)
+        if not it:
+            return "Choose an item."
+        if qty < 1 or qty > it["qty"]:
+            return "Enter a quantity from 1 to %d." % it["qty"] if it["qty"] > 0 else "That item is out of stock."
+        it["qty"] -= qty
+        it["updated"] = _now()
+        data["txns"].append({"code": code, "date": datetime.date.today().isoformat(), "type": "Issued",
+                             "qty": qty, "balance": it["qty"], "who": who, "place": dest, "uid": uid,
+                             "name": it["name"], "purpose": purpose, "time": _now()})
+        _log(data, who, "Took %d %s of %s - %s to %s (%s)" % (qty, it["unit"], code, it["name"], dest, purpose))
+        _save(data)
+    return None
+
+def takes_by(uid):
+    return [t for t in reversed(_load()["txns"]) if t.get("uid") == uid]
+
 # --- pending import previews (files in instance/imports, removed after 1 hour) ---
 def save_import(token, payload):
     os.makedirs(IMPORT_DIR, exist_ok=True)
