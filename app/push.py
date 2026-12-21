@@ -1,10 +1,12 @@
 """Web push: pop-ups that reach a device even when the app is closed."""
-import base64, json, os, re, threading
+import base64, json, logging, os, re, threading
 from urllib.parse import urlparse
 from cryptography.hazmat.primitives import serialization as s
 from cryptography.hazmat.primitives.asymmetric import ec
 from pywebpush import webpush, WebPushException
 from . import store
+
+log = logging.getLogger("gunicorn.error")   # shows up in the Render log
 
 HOSTS = r"(fcm\.googleapis\.com|([a-z0-9-]+\.)*(push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com))"
 
@@ -44,11 +46,14 @@ def _send(targets, key):
         try:
             webpush(sub, json.dumps(payload), vapid_private_key=key, vapid_claims={"sub": subject},
                     ttl=3 * 86400, headers={"Urgency": "high"}, timeout=10)
+            log.info("push: accepted by %s", urlparse(sub["endpoint"]).hostname)
         except WebPushException as e:
+            log.warning("push: rejected by %s: %s", urlparse(sub["endpoint"]).hostname,
+                        e.response.status_code if e.response is not None else e)
             if e.response is not None and e.response.status_code in (404, 410):
                 unsubscribe(sub["endpoint"])          # the device dropped this subscription
-        except Exception:
-            pass                                      # one bad device must not stop the others
+        except Exception as e:                        # one bad device must not stop the others
+            log.warning("push: could not send: %s", e)
 
 def send(sender, conv, text):
     data = store._load()
@@ -58,6 +63,7 @@ def send(sender, conv, text):
     peer = "all" if conv == "all" else sender["id"]
     targets = [(x["sub"], {"title": title, "body": text[:200], "url": "/chat?with=" + peer})
                for x in data.get("subs", {}).values() if x["uid"] in members - {sender["id"]}]
+    log.info("push: message goes to %d device(s)", len(targets))
     t = threading.Thread(target=_send, args=(targets, keys()["private"]), daemon=True)
     t.start()
     return t
