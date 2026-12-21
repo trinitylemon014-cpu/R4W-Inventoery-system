@@ -1,7 +1,7 @@
-"""TEMPORARY development store for accounts (JSON file in /instance).
-Replace these functions with Turso queries in the database phase; the rest of
-the app only talks to this module. Never used to hold inventory data."""
+"""The app's data. Saved in Turso when TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are set,
+otherwise in a local JSON file (for development only)."""
 import json, os, re, threading, uuid, datetime
+from . import turso
 
 _lock = threading.Lock()
 PATH = os.environ.get("DEV_STORE_PATH") or os.path.join(
@@ -14,9 +14,14 @@ def _slug(n):
 
 def _load():
     try:
-        with open(PATH, encoding="utf-8") as f:
-            data = json.load(f)
+        if turso.ON:
+            data = json.loads(turso.load("{}"))
+        else:
+            with open(PATH, encoding="utf-8") as f:
+                data = json.load(f)
     except (FileNotFoundError, ValueError):
+        if turso.ON:
+            raise            # never overwrite the database because of a bad read
         data = {}
     for k in ("users", "items", "txns", "audit"):
         data.setdefault(k, [])
@@ -25,6 +30,8 @@ def _load():
     return data
 
 def _save(data):
+    if turso.ON:
+        return turso.save(json.dumps(data))
     os.makedirs(os.path.dirname(PATH), exist_ok=True)
     tmp = PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
