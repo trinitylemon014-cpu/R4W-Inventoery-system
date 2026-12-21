@@ -1,9 +1,9 @@
-import hmac, secrets
+import csv, hmac, io, secrets, uuid
 from flask import (Blueprint, render_template, redirect, url_for, request, session,
-                   flash, abort)
+                   flash, abort, Response)
 from markupsafe import Markup
 from werkzeug.security import generate_password_hash, check_password_hash
-from . import preview_data as d, store, tracking
+from . import preview_data as d, store, tracking, inventory as inv
 
 bp = Blueprint("ui", __name__)
 
@@ -46,6 +46,21 @@ def guard():
 @bp.app_errorhandler(400)
 def bad_request(_):
     return render_template("error.html", msg="Your session expired or the form was invalid. Go back and try again."), 400
+
+@bp.app_errorhandler(413)
+def too_big(_):
+    return render_template("error.html", msg="That file is too large. The limit is 5 MB. Split it into smaller files."), 413
+
+def reserved_codes():
+    return {c for c, *_ in d.items()}          # sample codes (preview mode only)
+
+def catalog():
+    """(code, name, category, qty, status) of ACTIVE items, for dropdowns on other pages."""
+    real = [(i["code"], i["name"], i["category"], i["qty"], store.status_of(i)) for i in store.list_items() if i["active"]]
+    return list(d.items()) + real
+
+def me():
+    return session.get("name", "Admin")
 
 @bp.app_errorhandler(404)
 def not_found(_):
@@ -173,15 +188,187 @@ def user_action(uid, action):
 # ---- dashboards & modules --------------------------------------------------
 @bp.route("/dashboard")
 def dashboard():
-    return page("dashboard.html", s=d.stats(), mv=d.movement(), dist=d.distribution())
+    st = d.stats()
+    if not d.PREVIEW:
+        live = [i for i in store.list_items() if i["active"]]
+        st = {"total": len(live), "available": sum(i["qty"] for i in live), "issued": 0,
+              "low": sum(1 for i in live if store.status_of(i) in ("Low Stock", "Out of Stock")),
+              "workers": store.count_active_workers(), "pending": store.count_pending()}
+    return page("dashboard.html", s=st, mv=d.movement(), dist=d.distribution())
 
 @bp.route("/worker")
 def worker_dashboard():
     return page("worker_dashboard.html", s=d.worker_stats(), activity=d.activity())
 
+PER_PAGE = 10
+
+def inventory_rows():
+    rows = [dict(code=i["code"], name=i["name"], category=i["category"], qty=i["qty"], unit=i["unit"],
+                 min=i["min_level"], location=i["location"], description=i["description"],
+                 status=store.status_of(i), active=i["active"], sample=False, seq=n)
+            for n, i in enumerate(store.list_items())]
+    rows += [dict(code=c, name=n, category=cat, qty=q, unit="pcs", min=5, location="Main store", description="",
+                  status=st, active=True, sample=True, seq=-1) for c, n, cat, q, st in d.items()]
+    return rows
+
 @bp.route("/inventory")
 def inventory():
-    return page("inventory.html", items=d.items())
+    is_admin = session.get("role") == "admin"
+    a = {k: (request.args.get(k) or "").strip() for k in ("q", "category", "status", "sort")}
+    try:
+        pg = max(1, int(request.args.get("page", 1)))
+    except ValueError:
+        pg = 1
+    rows = inventory_rows()
+    cats = sorted({r["category"] for r in rows} | set(store.category_names()), key=str.lower)
+    if a["status"] == "Inactive" and is_admin:
+        rows = [r for r in rows if not r["active"]]
+    else:
+        rows = [r for r in rows if r["active"] and (not a["status"] or r["status"] == a["status"])]
+    if a["category"]:
+        rows = [r for r in rows if r["category"].lower() == a["category"].lower()]
+    if a["q"]:
+        q = a["q"].lower()
+        rows = [r for r in rows if any(q in str(r[k]).lower() for k in ("name", "code", "category", "description", "location"))]
+    if a["sort"] == "newest":
+        rows.sort(key=lambda r: r["seq"], reverse=True)      # items are stored oldest-first
+    elif a["sort"] == "stock":
+        rows.sort(key=lambda r: r["qty"])
+    else:
+        rows.sort(key=lambda r: r["name"].lower())
+    total = len(rows)
+    pages = max(1, -(-total // PER_PAGE))
+    pg = min(pg, pages)
+    shown = rows[(pg - 1) * PER_PAGE: pg * PER_PAGE]
+    return page("inventory.html", rows=shown, total=total, pg=pg, pages=pages, a=a, cats=cats,
+                first=(pg - 1) * PER_PAGE + 1 if total else 0, last=(pg - 1) * PER_PAGE + len(shown),
+                args={k: v for k, v in a.items() if v},
+                has_any=bool(inventory_rows()))
+
+def _vals(src):
+    return {k: ("" if v is None else v) for k, v in dict(src).items()}
+
+def _item_form(existing):
+    errors, vals = {}, _vals(existing) if existing else {"unit": "pcs", "condition": "Good"}
+    if request.method == "POST":
+        vals = _vals(request.form)
+        raw = dict(request.form)
+        cat = request.form.get("category", "")
+        if cat == "__new__":
+            cat = request.form.get("new_category", "")
+        raw["category"] = cat
+        if existing:
+            raw["code"], raw["qty"] = existing["code"], existing["qty"]   # stock never edited here
+        clean, errors = inv.validate_item(raw)
+        if "category" in errors and request.form.get("category") == "__new__":
+            errors["new_category"] = errors.pop("category")
+        if not errors:
+            if existing:
+                store.update_item(existing["code"], clean, me())
+                flash("%s was updated." % clean["name"], "ok")
+                return redirect(url_for("ui.inventory"))
+            item, err = store.add_item(clean, me(), reserved_codes())
+            if err:
+                errors["code"] = err
+            else:
+                flash("%s was added to inventory as %s." % (item["name"], item["code"]), "ok")
+                return redirect(url_for("ui.item_new") if request.form.get("again") else url_for("ui.inventory"))
+    cats = store.category_names()
+    if vals.get("category") and vals["category"] not in cats + ["__new__"]:
+        cats.append(vals["category"])
+    units = inv.UNITS + ([vals["unit"]] if vals.get("unit") and vals["unit"] not in inv.UNITS else [])
+    return page("item_form.html", item=existing, v=vals, errors=errors, cats=sorted(cats, key=str.lower),
+                units=units, conditions=inv.CONDITIONS, next_code=store.peek_next_code(reserved_codes()))
+
+@bp.route("/inventory/new", methods=["GET", "POST"])
+def item_new():
+    return _item_form(None)
+
+@bp.route("/inventory/<code>/edit", methods=["GET", "POST"])
+def item_edit(code):
+    it = store.get_item(code)
+    if not it:
+        abort(404)
+    return _item_form(it)
+
+@bp.route("/inventory/<code>/toggle", methods=["POST"])
+def item_toggle(code):
+    it = store.get_item(code)
+    if not it:
+        abort(404)
+    store.set_item_active(code, not it["active"], me())
+    flash("%s was %s." % (it["name"], "deactivated. Its history is kept." if it["active"] else "reactivated."), "ok")
+    return redirect(url_for("ui.inventory"))
+
+@bp.route("/categories", methods=["GET", "POST"])
+def categories():
+    error, name = None, ""
+    if request.method == "POST":
+        name = " ".join((request.form.get("name") or "").split())
+        if not (2 <= len(name) <= 40 and any(c.isalnum() for c in name)):
+            error = "Category name must be 2 to 40 characters."
+        else:
+            _, error = store.add_category(name, me())
+            if not error:
+                flash("Category “%s” was created." % name, "ok")
+                return redirect(url_for("ui.categories"))
+    return page("categories.html", cats=store.categories(), error=error, name=name)
+
+@bp.route("/categories/<cid>/delete", methods=["POST"])
+def category_delete(cid):
+    err = store.delete_category(cid, me())
+    flash(err or "Category deleted.", "err" if err else "ok")
+    return redirect(url_for("ui.categories"))
+
+@bp.route("/inventory/import", methods=["GET", "POST"])
+def import_items():
+    if request.method != "POST":
+        return page("import.html", pv=None, error=None)
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return page("import.html", pv=None, error="Choose a file to upload.")
+    data = f.read(inv.MAX_BYTES + 1)
+    if len(data) > inv.MAX_BYTES:
+        return page("import.html", pv=None, error="That file is larger than 5 MB. Split it into smaller files.")
+    try:
+        table, note = inv.read_table(f.filename, data)
+        recs = inv.to_records(table)
+    except inv.FileProblem as e:
+        return page("import.html", pv=None, error=str(e))
+    existing = {i["code"] for i in store.list_items()} | reserved_codes()
+    pv = inv.preview(recs, existing, store.category_names())
+    token = uuid.uuid4().hex
+    store.save_import(token, {"filename": f.filename[:120], "rows": pv["ok"], "by": me()})
+    session["import_token"] = token
+    return page("import.html", pv=pv, note=note, token=token, filename=f.filename[:120], error=None)
+
+@bp.route("/inventory/import/confirm", methods=["POST"])
+def import_confirm():
+    token = request.form.get("token", "")
+    if not token or token != session.get("import_token"):
+        flash("That import is no longer valid. Upload the file again.", "err")
+        return redirect(url_for("ui.import_items"))
+    payload = store.load_import(token)
+    if not payload:
+        flash("That import expired. Upload the file again.", "err")
+        return redirect(url_for("ui.import_items"))
+    added, skipped = store.bulk_add(payload["rows"], me(), reserved_codes())
+    store.drop_import(token)
+    session.pop("import_token", None)
+    msg = "Imported %d item%s." % (added, "" if added == 1 else "s")
+    if skipped:
+        msg += " %d skipped: %s" % (len(skipped), "; ".join("%s (%s)" % x for x in skipped[:3]))
+    flash(msg, "ok" if added else "err")
+    return redirect(url_for("ui.inventory"))
+
+@bp.route("/inventory/import/template.csv")
+def import_template():
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(inv.TEMPLATE_HEADER)
+    w.writerows(inv.TEMPLATE_ROWS)
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=inventory_import_template.csv"})
 
 @bp.route("/track")
 @bp.route("/track/<code>")
@@ -199,11 +386,11 @@ def track(code=None):
         sel = tracking.detail(code, days)
         if not sel:
             abort(404)
-    return page("track.html", items=d.items(), sel=sel, days=days, periods=tracking.PERIODS)
+    return page("track.html", items=catalog(), sel=sel, days=days, periods=tracking.PERIODS)
 
 @bp.route("/receiving")
 def receiving():
-    return page("receiving.html", items=d.items())
+    return page("receiving.html", items=catalog())
 
 def check_destination():
     """Destination is mandatory on every outgoing transaction (server-side check)."""
@@ -219,7 +406,7 @@ def issuing():
         dest, error = check_destination()
         if not error:
             ok = "Destination recorded. Saving to the database is connected in the next phase."
-    return page("issuing.html", items=d.items(), error=error, ok=ok, form=request.form)
+    return page("issuing.html", items=catalog(), error=error, ok=ok, form=request.form)
 
 @bp.route("/returns")
 def returns():
@@ -231,7 +418,7 @@ def damage():
 
 @bp.route("/adjustments")
 def adjustments():
-    return page("adjustments.html", items=d.items())
+    return page("adjustments.html", items=catalog())
 
 @bp.route("/reports")
 def reports():
@@ -239,7 +426,8 @@ def reports():
 
 @bp.route("/audit")
 def audit():
-    return page("audit.html", rows=d.audit())
+    rows = [(a["user"], a["action"], a["time"]) for a in store.audit_list()] + list(d.audit())
+    return page("audit.html", rows=rows)
 
 @bp.route("/settings")
 def settings():
@@ -252,7 +440,7 @@ def worker_requests():
         dest, error = check_destination()
         if not error:
             ok = "Destination recorded. Saving to the database is connected in the next phase."
-    return page("worker_requests.html", rows=d.requests(), items=d.items(), error=error, ok=ok, form=request.form)
+    return page("worker_requests.html", rows=d.requests(), items=catalog(), error=error, ok=ok, form=request.form)
 
 @bp.route("/profile")
 def profile():
