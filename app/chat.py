@@ -28,6 +28,19 @@ def peer_of(me, conv):
     ids = conv.split("~")
     return next(i for i in ids if i != me["id"]) if me["id"] in ids else None
 
+def quote_of(m, by_id, me_id):
+    """What a reply shows about the message it answers. Looked up fresh each time, so if the
+    original is later deleted for everyone, its words are gone from the quote too."""
+    rid = m.get("reply_to")
+    if not rid:
+        return None
+    r = by_id.get(rid)
+    if not r or r["conv"] != m["conv"]:
+        return {"id": rid, "missing": True}
+    gone = bool(r.get("deleted"))
+    return {"id": rid, "mine": r["from"] == me_id, "name": r["name"],
+            "text": "" if gone else r["text"][:120], "deleted": gone}
+
 @bp.route("/chat")
 def chat():
     me = current()
@@ -43,13 +56,18 @@ def chat_send():
     me = current()
     conv = conv_key(me, request.form.get("with", ""))
     text = request.form.get("text", "").strip()[:1000]
+    rid = request.form.get("reply_to", type=int)
     if text:
         with store._lock:
             data = store._load()
             data["seq"] = data.get("seq", 0) + 1
             msgs = data.setdefault("messages", [])
-            msgs.append({"id": data["seq"], "conv": conv, "from": me["id"], "name": me["name"],
-                         "text": text, "time": store._now()})
+            entry = {"id": data["seq"], "conv": conv, "from": me["id"], "name": me["name"],
+                     "text": text, "time": store._now()}
+            # A reply can only quote a message from this same chat that has not been deleted for everyone.
+            if rid and any(x["id"] == rid and x["conv"] == conv and not x.get("deleted") for x in msgs):
+                entry["reply_to"] = rid
+            msgs.append(entry)
             del msgs[:-3000]          # keep the newest 3000
             store._save(data)
         push.send(me, conv, text)
@@ -66,6 +84,7 @@ def chat_poll():
         hidden = [m["id"] for m in data.get("messages", []) if m["conv"] == conv and me["id"] in m.get("hidden", [])]
         read = data.setdefault("read", {}).setdefault(me["id"], {})
         shown = [m for m in msgs if m["conv"] == conv]
+        by_id = {m["id"]: m for m in data.get("messages", [])}
         if shown and request.args.get("seen") == "1" and read.get(conv, 0) < shown[-1]["id"]:
             read[conv] = shown[-1]["id"]
             store._save(data)
@@ -76,7 +95,7 @@ def chat_poll():
             unread[p] = unread.get(p, 0) + 1
             incoming.append({"id": m["id"], "peer": p, "name": m["name"], "text": m["text"]})
     new = [{"id": m["id"], "mine": m["from"] == me["id"], "name": m["name"], "text": m["text"], "time": m["time"],
-            "deleted": m.get("deleted", False)}
+            "deleted": m.get("deleted", False), "reply": quote_of(m, by_id, me["id"])}
            for m in shown if m["id"] > after]
     return jsonify(messages=new[-200:], unread=unread, incoming=incoming[-5:], hidden=hidden,
                    deleted=[m["id"] for m in shown if m.get("deleted")])
