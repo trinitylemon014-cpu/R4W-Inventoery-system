@@ -5,7 +5,10 @@
 .people{overflow-y:auto;border-right:1px solid var(--line)}
 .people a{display:flex;align-items:center;gap:.6rem;padding:.7rem;text-decoration:none;color:var(--ink);border-bottom:1px solid var(--line)}
 .people a.on{background:var(--lav)}
-.people img{width:34px;height:34px;border-radius:50%}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:.8rem;letter-spacing:.02em;flex:none;line-height:1;user-select:none}
+.av-sm{width:30px;height:30px;font-size:.72rem}
+.av-group{background:var(--navy-2)}
+.convo h2{display:flex;align-items:center;gap:.6rem}
 .people b{margin-left:auto;background:var(--green);color:#fff;border-radius:99px;padding:0 .5rem}
 .convo{display:flex;flex-direction:column;min-width:0;min-height:0}
 .convo h2{font-size:1rem;padding:.8rem;border-bottom:1px solid var(--line)}
@@ -38,10 +41,10 @@
 </style>
 <div class="chat {{ 'open' if peer }}">
 <nav class="people" aria-label="Chats">
-{% macro row(id, name) %}<a href="{{ url_for('ui.chat', with=id) }}" class="{{ 'on' if peer==id }}"><img src="{{ url_for('static', filename='images/favicon.png') }}" alt="">{{ name }}<b data-unread="{{ id }}" hidden></b></a>{% endmacro %}
-{{ row('all', 'Everyone') }}{% for u in people %}{{ row(u.id, u.name ~ (' (Admin)' if u.role=='admin' else '')) }}{% endfor %}
+{% macro row(id, name, suffix='') %}<a href="{{ url_for('ui.chat', with=id) }}" class="{{ 'on' if peer==id }}">{% if id=='all' %}<span class="av av-group" aria-hidden="true"><i class="bi bi-people-fill"></i></span>{% else %}<span class="av" style="background:{{ id|avatar_color }}" aria-hidden="true">{{ name|initials }}</span>{% endif %}{{ name }}{{ suffix }}<b data-unread="{{ id }}" hidden></b></a>{% endmacro %}
+{{ row('all', 'Everyone') }}{% for u in people %}{{ row(u.id, u.name, ' (Admin)' if u.role=='admin' else '') }}{% endfor %}
 </nav>
-<section class="convo">{% if peer %}<h2><a class="back" href="{{ url_for('ui.chat') }}" aria-label="Back to chats"><i class="bi bi-arrow-left"></i></a> {{ title }}</h2>
+<section class="convo">{% if peer %}<h2><a class="back" href="{{ url_for('ui.chat') }}" aria-label="Back to chats"><i class="bi bi-arrow-left"></i></a>{% if peer=='all' %}<span class="av av-sm av-group" aria-hidden="true"><i class="bi bi-people-fill"></i></span>{% else %}<span class="av av-sm" style="background:{{ peer|avatar_color }}" aria-hidden="true">{{ title|initials }}</span>{% endif %} {{ title }}</h2>
 <div id="msgs" data-peer="{{ peer }}" aria-live="polite"></div>
 <div id="chatNote" class="chat-note" role="status" hidden></div>
 <div id="msgMenu" hidden><button type="button" class="btn btn-primary btn-sm" data-scope="reply"><i class="bi bi-reply"></i> Reply</button><button type="button" class="btn btn-out btn-sm" data-scope="me">Delete for me</button><button type="button" class="btn btn-out btn-sm" data-scope="everyone">Delete for everyone</button><button type="button" class="btn btn-sm" data-scope="cancel">Cancel</button></div>
