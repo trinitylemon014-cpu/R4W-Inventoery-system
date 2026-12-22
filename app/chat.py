@@ -1,5 +1,5 @@
 """Text-only group and one-to-one chat. Stored in the temporary JSON store."""
-import json
+import json, re
 from flask import request, session, abort, jsonify, current_app
 from . import store, push
 from .ui import bp, page
@@ -27,6 +27,21 @@ def peer_of(me, conv):
         return "all"
     ids = conv.split("~")
     return next(i for i in ids if i != me["id"]) if me["id"] in ids else None
+
+AVATAR_COLORS = ["#2f5bd8", "#15803d", "#6d28d9", "#b45309", "#0f766e", "#c62828", "#5b2a9e", "#9a3412"]
+
+@bp.app_template_filter("initials")
+def initials(name):
+    """'Grace Wanjiru' -> 'GW', 'Mary' -> 'M' (first letter of the first and last word)."""
+    words = [w for w in re.split(r"\s+", (name or "").strip()) if w]
+    pick = lambda w: next((c for c in w if c.isalnum()), "")
+    letters = pick(words[0]) + (pick(words[-1]) if len(words) > 1 else "") if words else ""
+    return letters.upper() or "?"
+
+@bp.app_template_filter("avatar_color")
+def avatar_color(uid):
+    """The same person always gets the same colour."""
+    return AVATAR_COLORS[sum(map(ord, str(uid or ""))) % len(AVATAR_COLORS)]
 
 def quote_of(m, by_id, me_id):
     """What a reply shows about the message it answers. Looked up fresh each time, so if the
